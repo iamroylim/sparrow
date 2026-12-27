@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" role="img" aria-labelledby="title desc">
+  <title id="title">Sparrow v0.1 · It works</title>
+  <desc id="desc">模型先请求读取 note.txt，收到运行时回传的短码后再请求写入 answer.txt。第三轮模型回复文本，循环结束。程序最后核对文件内容。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto-start-reverse">
+      <path d="M1 1 6 4 1 7" fill="none" stroke="#38524c" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #1d3934; text-anchor: middle }
+      .title { font-size: 20px; font-weight: 700 }
+      .code { font: 16px ui-monospace, "SFMono-Regular", Consolas, monospace }
+      .small { font-size: 16px; fill: #516661 }
+      .label { font-size: 17px; font-weight: 600 }
+      .rail { stroke: #becac5; stroke-width: 1.5; stroke-dasharray: 5 6 }
+      .flow { stroke: #38524c; stroke-width: 1.7; fill: none; marker-end: url(#arrow) }
+      .result { stroke-dasharray: 5 4 }
+      .round { font-size: 16px; font-weight: 700; fill: #996223 }
+    </style>
+  </defs>
+  <rect width="900" height="520" rx="18" fill="#f8f8f3"/>
+  <g transform="translate(30 17)">
+    <path fill="#975b33" d="M0 12 15 15 24 3 34 1 41 9 38 21 26 30 13 26Z"/>
+    <path fill="#edb264" d="m39 9 10 4-10 3z"/>
+    <path fill="#f7dbad" d="M21 17 39 13 38 21 26 30 13 26Z"/>
+    <path fill="#50382c" d="m0 12 16 3 12 2-15 9z"/>
+    <circle cx="34" cy="9" r="2.3" fill="#232e2b"/>
+  </g>
+  <text x="93" y="41" class="title" style="text-anchor:start">Sparrow  /  v0.1</text>
+  <text x="865" y="40" class="small" style="text-anchor:end">一次复制任务 · 三轮模型调用</text>
+
+  <rect x="91" y="67" width="166" height="44" rx="10" fill="#f1e2c7"/>
+  <rect x="380" y="67" width="180" height="44" rx="10" fill="#cce9df"/>
+  <rect x="684" y="67" width="166" height="44" rx="10" fill="#dce6ee"/>
+  <g class="label">
+    <text x="174" y="95">模型 · Model</text>
+    <text x="470" y="95">运行时 · Runtime</text>
+    <text x="767" y="95">文件工具 · Tools</text>
+  </g>
+  <path class="rail" d="M174 111V461M470 111V461M767 111V461"/>
+  <g class="round">
+    <text x="54" y="153">01 读</text>
+    <text x="54" y="283">02 写</text>
+    <text x="54" y="413">03 停</text>
+  </g>
+  <g class="flow">
+    <path d="M468 152H177"/>
+    <path d="M176 195H467"/>
+    <path d="M472 195H764"/>
+    <path class="result" d="M765 238H473"/>
+    <path class="result" d="M468 282H177"/>
+    <path d="M176 325H467"/>
+    <path d="M472 325H764"/>
+    <path class="result" d="M765 368H473"/>
+    <path class="result" d="M468 412H177"/>
+    <path d="M176 455H467"/>
+  </g>
+  <g class="code">
+    <text x="322" y="141" class="small">用户任务 · 复制短码</text>
+    <text x="322" y="184">read_file · id=1</text>
+    <text x="618" y="184">read("note.txt")</text>
+    <text x="618" y="227">"4cf6c12b"</text>
+    <text x="322" y="271">id=1 · "4cf6c12b"</text>
+    <text x="322" y="314">write_file · id=2</text>
+    <text x="618" y="314">write("answer.txt", "4cf6c12b")</text>
+    <text x="618" y="357">Created answer.txt</text>
+    <text x="322" y="401">id=2 · Created answer.txt</text>
+    <text x="322" y="444">"It works!"</text>
+  </g>
+  <rect x="28" y="472" width="844" height="35" rx="8" fill="#e6efe8"/>
+  <text x="450" y="495" class="label">最后由程序验收　·　note.txt 与 answer.txt 内容相同</text>
+</svg>
