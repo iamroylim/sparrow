@@ -1,0 +1,84 @@
+import { createHash, randomBytes } from "node:crypto"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join, relative } from "node:path"
+import { run } from "./agent.ts"
+import { demoModel } from "./demo.ts"
+import { chatModel } from "./model.ts"
+import { openRun } from "./session.ts"
+
+const copyTask = "先读取 note.txt 文件，等待工具返回结果。得到结果之后，请新建文件 answer.txt，把刚才读到的内容原样写入。"
+
+function liveModel() {
+  const { SPARROW_BASE_URL, SPARROW_MODEL, SPARROW_API_KEY } = process.env
+  if (!SPARROW_BASE_URL || !SPARROW_MODEL) throw new Error("Set SPARROW_BASE_URL and SPARROW_MODEL")
+  // 把服务地址和模型名算成一个用于比较的字符串。恢复时重新计算，防止把历史发给别的服务。
+  // 密钥不参与计算，也不存进数据库，所以换密钥不影响恢复。
+  const key = createHash("sha256").update(JSON.stringify([SPARROW_BASE_URL, SPARROW_MODEL])).digest("hex")
+  return { key, model: chatModel(SPARROW_BASE_URL, SPARROW_MODEL, SPARROW_API_KEY) }
+}
+
+async function main() {
+  const [mode, ...args] = process.argv.slice(2)
+  const resume = mode === "--resume"
+  const valid = !mode || mode === "--live" || (mode === "--pause" && !args.length) ||
+    (resume && args.length === 1 && /^[a-f0-9]{16}$/.test(args[0]))
+  if (!valid) throw new Error('Usage: node run.ts [--pause | --live "task" | --resume <runId>]')
+
+  const id = resume ? args[0] : randomBytes(8).toString("hex")
+  const dir = join(process.cwd(), ".sparrow", id)
+  const live = mode === "--live" ? liveModel() : undefined
+  const task = mode === "--live" ? args.join(" ").trim() : ""
+  const code = randomBytes(4).toString("hex")
+  if (!resume) {
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    writeFileSync(join(dir, "note.txt"), code, { flag: "wx" })
+  }
+
+  // 恢复时只给目录，沿用数据库里的任务和原始短码，避免用这次启动生成的新短码验收。
+  const session = openRun(dir, resume ? undefined : {
+    task: task || copyTask, modelKey: live?.key, expected: task ? undefined : code,
+  })
+  try {
+    const { settings, messages } = session
+    console.log(`Run: ${id}\nWorkspace: ${dir}\nTask: ${messages[0].content}`)
+    const entry = relative(process.cwd(), process.argv[1])
+    const script = /^[\w./][\w./-]*$/.test(entry) ? entry : `-- '${entry.replaceAll("'", "'\\''")}'`
+    console.log(`Resume: node ${script} --resume ${id}`)
+
+    // 如果已有最终回复，直接显示它。下方仍会检查文件，防止把模型说的「成功」当成验收结果。
+    const last = messages.at(-1)!
+    if (last.role === "assistant" && !last.tool_calls?.length) {
+      console.log("Agent (saved):", last.content)
+    } else {
+      const target = settings.modelKey ? live ?? liveModel() : undefined
+      if (target?.key !== settings.modelKey) throw new Error("Model or endpoint changed")
+      for await (const message of run(session, target?.model ?? demoModel)) {
+        if (message.role === "tool") {
+          console.log("  ←", message.content)
+          // 收到工具结果时它已经入库。这里退出会关闭连接，下一次启动从保存的位置继续。
+          if (mode === "--pause") {
+            console.log("Paused after the first tool result.")
+            return
+          }
+        } else if (message.tool_calls?.length) {
+          for (const { function: fn } of message.tool_calls) console.log("  →", fn.name, fn.arguments)
+        } else console.log("Agent:", message.content)
+      }
+    }
+
+    if (settings.expected) {
+      const answer = join(dir, "answer.txt")
+      if (!existsSync(answer) || readFileSync(answer, "utf8") !== settings.expected) {
+        throw new Error("Copy failed: answer.txt is missing or differs from the original code")
+      }
+      console.log("✓ note.txt = answer.txt")
+    }
+  } finally {
+    session.close()
+  }
+}
+
+main().catch(error => {
+  console.error(error.message)
+  process.exitCode = 1
+})

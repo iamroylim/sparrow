@@ -1,0 +1,13 @@
+{
+  "name": "sparrow",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node run.ts",
+    "test": "node --test *.test.ts"
+  }
+}

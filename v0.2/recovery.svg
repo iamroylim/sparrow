@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="538" viewBox="0 0 900 538" role="img" aria-labelledby="title desc">
+  <title id="title">Sparrow v0.2 · It survives</title>
+  <desc id="desc">进程 A 已保存四条消息，刚创建 answer.txt 就崩溃。进程 B 核对硬链接，补记第 5 条工具结果，然后请求模型得出最终回答。</desc>
+  <defs>
+    <style>
+      text { font: 17px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #1d3934 }
+      .title { font-weight: 700; font-size: 20px }
+      .small { font-size: 15px; fill: #536c65 }
+      .code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 16px }
+      .bold { font-weight: 600 }
+      .center { text-anchor: middle }
+      .green { fill: #176047 }
+      .warm { fill: #a14222 }
+    </style>
+    <marker id="tip" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M1 1 6 4 1 7" fill="none" stroke="#42695c" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"/>
+    </marker>
+  </defs>
+  <rect width="900" height="538" rx="18" fill="#f8f8f3"/>
+  <g transform="translate(30 17)">
+    <path fill="#975b33" d="M0 12 15 15 24 3 34 1 41 9 38 21 26 30 13 26Z"/>
+    <path fill="#edb264" d="m39 9 10 4-10 3z"/>
+    <path fill="#f7dbad" d="M21 17 39 13 38 21 26 30 13 26Z"/>
+    <path fill="#50382c" d="m0 12 16 3 12 2-15 9z"/>
+    <circle cx="34" cy="9" r="2.3" fill="#232e2b"/>
+  </g>
+  <text x="93" y="41" class="title">Sparrow  /  v0.2</text>
+  <text x="868" y="40" text-anchor="end" class="small">It survives　·　同一个任务，两个进程</text>
+  <rect x="28" y="69" width="462" height="217" rx="12" fill="#e7efea"/>
+  <rect x="520" y="69" width="352" height="217" rx="12" fill="#ecece4"/>
+  <text x="50" y="101" class="bold">进程 A　·　已保存 4 条消息</text>
+  <text x="465" y="101" class="small" text-anchor="end">SQLite</text>
+  <path d="M50 115H468" stroke="#c8d7ce"/>
+  <g class="small">
+    <text x="51" y="146">01　用户</text>
+    <text x="51" y="184">02　模型</text>
+    <text x="51" y="222">03　工具</text>
+    <text x="51" y="260">04　模型</text>
+  </g>
+  <text x="159" y="146">复制文件里的短码</text>
+  <g class="code">
+    <text x="159" y="184">read_file("note.txt")</text>
+    <text x="159" y="222">"ffecdd96"</text>
+    <text x="159" y="260">write_file("answer.txt", …)</text>
+  </g>
+  <text x="696" y="103" class="bold center">文件已经创建</text>
+  <rect x="548" y="130" width="126" height="38" rx="7" fill="#fff"/>
+  <rect x="718" y="130" width="126" height="38" rx="7" fill="#fff"/>
+  <text x="611" y="155" class="code center">.write-4</text>
+  <text x="781" y="155" class="code center">answer.txt</text>
+  <path d="M611 168V180L696 201 781 180V168" fill="none" stroke-width="1.6" stroke="#69877d"/>
+  <rect x="605" y="200" width="182" height="38" rx="7" fill="#cde6dc"/>
+  <text x="696" y="225" class="code center">ffecdd96</text>
+  <text x="696" y="264" class="small center">两个文件名指向同一份数据</text>
+  <path d="M446 254H535V149H547" stroke="#42695c" stroke-width="1.6" fill="none" marker-end="url(#tip)"/>
+  <path d="M28 329H872" stroke="#ba593b" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <rect x="219" y="306" width="462" height="46" rx="23" fill="#fbe3d6"/>
+  <text x="450" y="335" class="bold warm center">SIGKILL　·　进程退出，工具结果还没写入 SQLite</text>
+  <rect x="28" y="373" width="462" height="140" rx="12" fill="#d7ece3"/>
+  <rect x="520" y="373" width="352" height="140" rx="12" fill="#ecece4"/>
+  <text x="50" y="406" class="bold green">进程 B　·　从第 5 条继续</text>
+  <path d="M50 421H468" stroke="#b4d4c6"/>
+  <text x="51" y="455" class="small">05　工具</text>
+  <text x="51" y="491" class="small">06　模型</text>
+  <text x="159" y="455" class="code">Created answer.txt</text>
+  <text x="159" y="491" class="code">It works!</text>
+  <text x="696" y="411" class="bold center">恢复时核对写入凭证</text>
+  <text x="696" y="449" class="center">同一设备、同一 inode、内容相符</text>
+  <text x="696" y="483" class="bold green center">只补结果，跳过写入</text>
+  <path d="M537 449H470" stroke="#42695c" stroke-width="1.6" fill="none" marker-end="url(#tip)"/>
+</svg>
