@@ -133,6 +133,11 @@ test("审批前先核对模型，配置错误不会让批准生效，拒绝后�
   const id = stdout.match(/^Run: (\w+)$/m)![1]
   assert.doesNotMatch(stdout, /\u202e/)
   assert.ok(stdout.includes('Pending write #2: {"name":"answer.txt","text":"第一行\\n第二行\\u202e"}'))
+  // 不给回放进程模型配置，也不应把待审批的正文打印到终端。
+  const replay = await promisify(execFile)(process.execPath, [join(import.meta.dirname, "run.ts"), "--trace", id],
+    { cwd, env: {} })
+  assert.match(replay.stdout, /等待审批 #2/)
+  assert.doesNotMatch(replay.stdout, /第一行|第二行/)
   await assert.rejects(cli("other", "--approve", id, "2"), /Model or endpoint changed/)
   assert.match((await cli("original", "--resume", id)).stdout, /Pending write #2/)
   assert.equal(requests.length, 1)
@@ -141,7 +146,7 @@ test("审批前先核对模型，配置错误不会让批准生效，拒绝后�
   const result = requests[1].messages.at(-1)
   assert.ok(result?.role === "tool" && result.tool_call_id === "w")
   assert.match(result.content, /^Error: REJECTED/)
-  assert.equal(existsSync(join(cwd, ".sparrow", "v0.7", id, "answer.txt")), false)
+  assert.equal(existsSync(join(cwd, ".sparrow", "v0.8", id, "answer.txt")), false)
 })
 
 test("拒绝后一次写入，不能掩盖先前已写入的文件丢失", async t => {
@@ -155,7 +160,7 @@ test("拒绝后一次写入，不能掩盖先前已写入的文件丢失", async
   const { stdout } = await cli("--ask", "--live")
   const id = stdout.match(/^Run: (\w+)$/m)![1]
   assert.match((await cli("--approve", id, "2")).stdout, /Pending write #3/)
-  const answer = join(cwd, ".sparrow", "v0.7", id, "answer.txt")
+  const answer = join(cwd, ".sparrow", "v0.8", id, "answer.txt")
   assert.equal(readFileSync(answer, "utf8"), "first")
   rmSync(answer)
   await assert.rejects(cli("--reject", id, "3"), /Copy failed/)

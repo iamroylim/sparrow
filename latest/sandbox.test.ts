@@ -24,15 +24,15 @@ test("原样读取授权文件，Node 拒绝读取同目录的其他文件", t =
   writeFileSync(join(dir, "note.txt"), text)
   writeFileSync(join(dir, "sibling.txt"), "未授权文件")
 
-  assert.equal(sandbox(dir, call("read_file", "note.txt"), 0, grant), text)
-  assert.match(sandbox(dir, call("read_file", "sibling.txt"), 1, grant), /ERR_ACCESS_DENIED/)
+  assert.equal(sandbox(dir, call("read_file", "note.txt"), 0, grant).content, text)
+  assert.match(sandbox(dir, call("read_file", "sibling.txt"), 1, grant).content, /ERR_ACCESS_DENIED/)
 })
 
 test("只读授权不能创建同名文件，也不会留下写入凭证", t => {
   const dir = workspace(t)
   const grant = { name: "note.txt", write: false }
 
-  assert.match(sandbox(dir, call("write_file", "note.txt", "尝试写入"), 2, grant), /ERR_ACCESS_DENIED/)
+  assert.match(sandbox(dir, call("write_file", "note.txt", "尝试写入"), 2, grant).content, /ERR_ACCESS_DENIED/)
   assert.deepEqual(readdirSync(dir), [])
 })
 
@@ -42,13 +42,13 @@ test("写授权可以创建文件，同一位置重试不重写", t => {
   const grant = { name: "note.txt", write: true }
   const request = call("write_file", "note.txt", "写入内容\n")
 
-  assert.equal(sandbox(dir, request, 3, grant), "Created note.txt")
+  assert.equal(sandbox(dir, request, 3, grant).content, "Created note.txt")
   assert.equal(readFileSync(target, "utf8"), "写入内容\n")
   assert.equal(readFileSync(join(dir, ".write-3"), "utf8"), "写入内容\n")
   utimesSync(target, 1, 1)
   const before = statSync(target)
 
-  assert.equal(sandbox(dir, request, 3, grant), "Created note.txt")
+  assert.equal(sandbox(dir, request, 3, grant).content, "Created note.txt")
   const after = statSync(target)
   assert.equal(after.ino, before.ino)
   assert.equal(after.mtimeMs, before.mtimeMs)
@@ -61,15 +61,15 @@ test("写授权仅限指定文件，其他目标无法创建或改写", t => {
   const grant = { name: "note.txt", write: true }
   writeFileSync(sibling, "原始内容")
 
-  assert.match(sandbox(dir, call("write_file", "missing.txt", "新内容"), 4, grant), /ERR_ACCESS_DENIED/)
-  assert.match(sandbox(dir, call("write_file", "sibling.txt", "新内容"), 5, grant), /ERR_ACCESS_DENIED/)
+  assert.match(sandbox(dir, call("write_file", "missing.txt", "新内容"), 4, grant).content, /ERR_ACCESS_DENIED/)
+  assert.match(sandbox(dir, call("write_file", "sibling.txt", "新内容"), 5, grant).content, /ERR_ACCESS_DENIED/)
   assert.deepEqual(readdirSync(dir), ["sibling.txt"])
   assert.equal(readFileSync(sibling, "utf8"), "原始内容")
 })
 
 test("授权前拒绝目录穿越和符号链接，过长文件名只返回错误码", t => {
   const dir = workspace(t)
-  const read = (name: string) => sandbox(dir, call("read_file", name), 0, { name, write: false })
+  const read = (name: string) => sandbox(dir, call("read_file", name), 0, { name, write: false }).content
   writeFileSync(join(dir, "note.txt"), "original")
   symlinkSync("note.txt", join(dir, "alias.txt"))
   assert.match(read("../note.txt"), /^Error:/)
@@ -81,8 +81,8 @@ test("按字节限制输入和输出，不写超大请求，也不交付半个�
   const dir = workspace(t)
   const name = "note.txt"
   const full = "字".repeat(21845) + "a" // 恰好 65536 字节
-  const read = () => sandbox(dir, call("read_file", name), 0, { name, write: false })
-  const write = sandbox(dir, call("write_file", name, full), 1, { name, write: true })
+  const read = () => sandbox(dir, call("read_file", name), 0, { name, write: false }).content
+  const write = sandbox(dir, call("write_file", name, full), 1, { name, write: true }).content
   assert.match(write, /input too large/)
   assert.deepEqual(readdirSync(dir), [])
   writeFileSync(join(dir, name), full)

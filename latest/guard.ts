@@ -1,6 +1,6 @@
 import { lstatSync } from "node:fs"
 import { join } from "node:path"
-import type { Call } from "./agent.ts"
+import type { Call, ToolOutcome } from "./agent.ts"
 import type { Session } from "./session.ts"
 import { sandbox, toolInput } from "./sandbox.ts"
 import { validName } from "./tools.ts"
@@ -47,10 +47,14 @@ function checkRead({ dir, messages }: Session, target: string) {
   let repeats = 0
   let stalled = 0
 
-  function blockReason(key: string) {
-    if (lastRead === key && repeats >= 2) return "Error: REPEATED_READ. Use the previous result or change tools."
+  function blockReason(key: string): ToolOutcome | undefined {
+    if (lastRead === key && repeats >= 2) {
+      return { via: "REPEATED_READ", content: "Error: REPEATED_READ. Use the previous result or change tools." }
+    }
     // 只有读过的目标才会被拦。A、B 来回读没进展时，第一次读 C 仍然有价值。
-    if (stalled >= 2 && seen.has(key)) return "Error: NO_PROGRESS. Try a new file or finish."
+    if (stalled >= 2 && seen.has(key)) {
+      return { via: "NO_PROGRESS", content: "Error: NO_PROGRESS. Try a new file or finish." }
+    }
   }
 
   for (const [i, result] of results.entries()) {
@@ -77,29 +81,31 @@ function checkRead({ dir, messages }: Session, target: string) {
 
 export const rejectedWrite = "Error: REJECTED. User declined this write."
 
-export function guardedCall(session: Session, call: Call): string | undefined {
+export function guardedCall(session: Session, call: Call): ToolOutcome | undefined {
   const { dir, messages, settings } = session
   const name = filename(call)
-  if (!name) return "Error: invalid file name"
+  if (!name) return { via: "INVALID", content: "Error: invalid file name" }
   const write = call.function.name === "write_file"
   if (write) {
     // 允许写哪些文件由启动任务的人决定。模型自己传入的参数不能扩大权限。
     if (!Array.isArray(settings.writable) || !settings.writable.includes(name)) {
-      return "Error: DENIED. This file is not writable."
+      return { via: "DENIED", content: "Error: DENIED. This file is not writable." }
     }
     // 先过可写名单，再问人。即使人同意，也只能在原来的沙箱里写这一个文件。
     if (settings.askBeforeWrite) {
-      if (typeof JSON.parse(call.function.arguments).text !== "string") return "Error: text must be a string"
-      if (!toolInput(call, messages.length)) return "Error: tool input too large"
+      if (typeof JSON.parse(call.function.arguments).text !== "string") {
+        return { via: "INVALID", content: "Error: text must be a string" }
+      }
+      if (!toolInput(call, messages.length)) return { via: "TOO_LARGE", content: "Error: tool input too large" }
       const decision = session.approvals.check(call)
       if (decision === undefined) return
-      if (decision !== "approve") return rejectedWrite
+      if (decision !== "approve") return { via: "REJECTED", content: rejectedWrite }
     }
   } else if (call.function.name === "read_file") {
     const reason = checkRead(session, name)
     if (reason) return reason
   } else {
-    return "Error: DENIED. Unknown tool."
+    return { via: "DENIED", content: "Error: DENIED. Unknown tool." }
   }
   // 只把这一次批准的文件和读写方式交给沙箱，不传整个任务的可写名单。
   return sandbox(dir, call, messages.length, { name, write })

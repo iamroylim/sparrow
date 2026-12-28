@@ -9,6 +9,12 @@ export type Call = {
   function: { name: string; arguments: string }
 }
 
+// 文件里也可能写着「Error: DENIED」。在产生结果时记下来源，回放时就不用猜正文。
+export type ToolOutcome = {
+  via: "sandbox" | "precheck" | "DENIED" | "REPEATED_READ" | "NO_PROGRESS" | "REJECTED" | "INVALID" | "TOO_LARGE"
+  content: string
+}
+
 export type Reply = { role: "assistant"; content: string | null; tool_calls?: Call[] }
 export type Message =
   | { role: "system"; content: string }
@@ -53,17 +59,17 @@ async function* loop(session: Session, model: Model) {
       const pending = last.tool_calls.slice(completed)
       checkBudget(session, pending.length)
       for (const call of pending) {
-        const content = guardedCall(session, call)
+        const outcome = guardedCall(session, call)
         // 等待审批时还没有工具结果。若在这里追加一条“等待中”，恢复时就会把它跳过。
-        if (content === undefined) return
+        if (outcome === undefined) return
         const result: Message = {
           role: "tool",
           tool_call_id: call.id,
           // 拒绝也算一个结果，沿用原 ID 回填，下一轮模型才有机会换路。
-          content,
+          content: outcome.content,
         }
-        // 先保存结果再通知外层。即使外层收到消息就暂停，恢复时也能跳过这个工具。
-        session.append(result)
+        // 来源只给本地回放看。模型仍然收到原来的 tool 消息。
+        session.append(result, outcome.via)
         yield result
       }
     }

@@ -8,6 +8,7 @@ import { run } from "./agent.ts"
 import { demoModel } from "./demo.ts"
 import { openRun } from "./session.ts"
 import { execute } from "./tools.ts"
+import { trace as replay } from "./trace.ts"
 
 function workspace(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "sparrow-crash-"))
@@ -30,15 +31,20 @@ for (const ask of [false, true]) test(`${ask ? "批准" : "直接"}写入后、�
       session.approvals.decide(4, "approve")
     }
     const append = session.append
-    session.append = message => {
+    session.append = (message, via) => {
       if (message.tool_call_id === "write") process.kill(process.pid, "SIGKILL")
-      append(message)
+      append(message, via)
     }
     await Array.fromAsync(run(session, demoModel))
   `], { cwd: import.meta.dirname, env: { DIR: dir }, encoding: "utf8" })
   assert.equal(child.signal, "SIGKILL", child.stderr)
   const path = join(dir, "answer.txt")
   const before = statSync(path, { bigint: true })
+  // 文件确实已经存在，但回放只能报告当时存下来的事实。
+  const recorded = replay(dir)
+  assert.match(recorded, /write_file\(answer\.txt\).*尚无结果记录/)
+  if (ask) assert.match(recorded, /审批 #4 已批准/)
+  assert.match(recorded, /工具结果 1 · 沙箱返回 1/)
   const session = openRun(dir)
   t.after(() => session.close())
   assert.deepEqual(session.messages.map(m => m.role), ["user", "assistant", "tool", "assistant"])
@@ -50,6 +56,28 @@ for (const ask of [false, true]) test(`${ask ? "批准" : "直接"}写入后、�
   assert.equal(after.ino, before.ino)
   assert.equal(after.mtimeNs, before.mtimeNs)
   assert.equal(readFileSync(path, "utf8"), "sparrow")
+})
+
+test("SQLite 有待回滚的事务时，回放不改库，恢复后还能看到原来的消息", t => {
+  const dir = workspace(t)
+  const session = openRun(dir, { task: "test" })
+  session.append({ role: "assistant", content: "done" })
+  session.close()
+  const original = replay(dir)
+  // 让未提交的内容超过缓存，迫使 SQLite 写出回滚日志，再强制中断这个临时进程。
+  const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { DatabaseSync } from "node:sqlite"
+    const db = new DatabaseSync("state.sqlite")
+    db.exec("PRAGMA cache_size=2; BEGIN IMMEDIATE; UPDATE messages SET data=zeroblob(1000000)")
+    process.kill(process.pid, "SIGKILL")
+  `], { cwd: dir, encoding: "utf8" })
+  assert.equal(child.signal, "SIGKILL", child.stderr)
+  const journal = join(dir, "state.sqlite-journal")
+  const before = readFileSync(journal)
+  assert.throws(() => replay(dir), /回滚/)
+  assert.deepEqual(readFileSync(journal), before)
+  openRun(dir).close()
+  assert.equal(replay(dir), original)
 })
 
 test("内容相同的已有文件也不能当成本次写入", t => {
@@ -109,7 +137,7 @@ test("工具写完却迟迟不退出，超时后恢复仍能认出原文件", t 
     cwd, encoding: "utf8", env: { SPARROW_PARENT_MARKER: "parent" }, stdio: "pipe", timeout: 10000,
   })
   const id = cli("--pause").match(/^Run: (\w+)$/m)![1]
-  const dir = join(cwd, ".sparrow", "v0.7", id)
+  const dir = join(cwd, ".sparrow", "v0.8", id)
   const worker = join(cwd, "worker.ts")
   const original = readFileSync(worker, "utf8")
   writeFileSync(worker, original + `

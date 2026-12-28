@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="410" viewBox="0 0 900 410" role="img" aria-labelledby="title desc">
+  <title id="title">Sparrow v0.6 · 一份授权，两次读取</title>
+  <desc id="desc">两个文件都存在。主进程为两次调用分别启动子进程，每次只允许它读 note.txt。第一次读取 note.txt 得到 hello，第二次尝试读取 other.txt 时，Node 返回 ERR_ACCESS_DENIED。</desc>
+  <defs>
+    <style>
+      text { font: 18px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #1d3934 }
+      .title { font-weight: 650; font-size: 21px }
+      .small { fill: #536c65; font-size: 16px }
+      .code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 18px; font-weight: 600 }
+      .green { fill: #14614b }
+      .red { fill: #a23b27 }
+      .blue { fill: #315b93 }
+      .center { text-anchor: middle }
+    </style>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7Z" fill="#63847c"/>
+    </marker>
+  </defs>
+  <rect width="900" height="410" rx="18" fill="#f8f8f3"/>
+  <g transform="translate(30 17)">
+    <path fill="#975b33" d="M0 12 15 15 24 3 34 1 41 9 38 21 26 30 13 26Z"/>
+    <path fill="#edb264" d="m39 9 10 4-10 3z"/>
+    <path fill="#f7dbad" d="M21 17 39 13 38 21 26 30 13 26Z"/>
+    <path fill="#50382c" d="m0 12 16 3 12 2-15 9z"/>
+    <circle cx="34" cy="9" r="2.3" fill="#232e2b"/>
+  </g>
+  <text x="93" y="41" class="title">Sparrow  /  v0.6</text>
+  <text x="868" y="40" text-anchor="end" class="small">It runs in isolation　·　只许读一个文件，工具读错了怎么办？</text>
+  <path d="M30 65H870 M30 345H870" fill="none" stroke="#d1dbd4"/>
+  <text x="30" y="103" class="title">主进程给的权限</text>
+  <text x="355" y="103" class="title">子进程实际请求的文件</text>
+  <text x="635" y="103" class="title">Node 返回的结果</text>
+  <rect x="30" y="127" width="242" height="194" rx="13" fill="#e8effa" stroke="#c1d2ec"/>
+  <g class="center">
+    <text x="151" y="171" class="blue">两次都只允许读</text>
+    <text x="151" y="210" class="code blue" style="font-size:24px">note.txt</text>
+    <path d="M56 235H246" stroke="#c1d2ec"/>
+    <text x="151" y="269" class="small">两个文件都存在</text>
+    <text x="151" y="295" class="small">也在同一个目录里</text>
+  </g>
+  <g fill="none" stroke="#63847c" stroke-width="2">
+    <path d="M272 224H309 V170H344" marker-end="url(#arrow)"/>
+    <path d="M309 224V278H344" marker-end="url(#arrow)"/>
+    <path d="M570 170H624" marker-end="url(#arrow)"/>
+    <path d="M570 278H624" marker-end="url(#arrow)"/>
+  </g>
+  <g fill="#fff" stroke="#cfdcd6">
+    <rect x="355" y="127" width="215" height="86" rx="12"/>
+    <rect x="355" y="235" width="215" height="86" rx="12"/>
+  </g>
+  <text x="377" y="158" class="small">子进程 1 读取</text>
+  <text x="377" y="190" class="code">note.txt</text>
+  <text x="377" y="266" class="small">子进程 2 读取</text>
+  <text x="377" y="298" class="code">other.txt</text>
+  <rect x="635" y="127" width="235" height="86" rx="12" fill="#e0f2e9" stroke="#b5ddca"/>
+  <rect x="635" y="235" width="235" height="86" rx="12" fill="#ffede6" stroke="#efccbf"/>
+  <text x="656" y="158" class="green">✓  允许读取</text>
+  <text x="656" y="190" class="code green">hello</text>
+  <text x="656" y="266" class="red">×  拒绝读取</text>
+  <text x="656" y="298" class="code red">ERR_ACCESS_DENIED</text>
+  <text x="450" y="383" class="center">工具能提出另一个文件名，但无法通过这条请求给自己增加权限。</text>
+</svg>

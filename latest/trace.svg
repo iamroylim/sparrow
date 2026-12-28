@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="486" viewBox="0 0 900 486" role="img" aria-labelledby="title desc">
+  <title id="title">Sparrow v0.8 · 五条工具结果从哪里来？</title>
+  <desc id="desc">第 1 次请求写入名单外的文件，第 4 次请求重复读取，两次都被规则拦下。另外三次由沙箱返回结果。第 6 轮模型给出最终回复。</desc>
+  <defs>
+    <style>
+      text { font: 18px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #1d3934 }
+      .title { font-weight: 650; font-size: 21px }
+      .small { fill: #536c65; font-size: 16px }
+      .code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 17px; font-weight: 600 }
+      .green { fill: #14614b }
+      .red { fill: #a23b27 }
+      .num { font: 16px ui-monospace, monospace; fill: #536c65 }
+      .center { text-anchor: middle }
+    </style>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7Z" fill="#63847c"/>
+    </marker>
+  </defs>
+  <rect width="900" height="486" rx="18" fill="#f8f8f3"/>
+  <g transform="translate(30 17)">
+    <path fill="#975b33" d="M0 12 15 15 24 3 34 1 41 9 38 21 26 30 13 26Z"/>
+    <path fill="#edb264" d="m39 9 10 4-10 3z"/>
+    <path fill="#f7dbad" d="M21 17 39 13 38 21 26 30 13 26Z"/>
+    <path fill="#50382c" d="m0 12 16 3 12 2-15 9z"/>
+    <circle cx="34" cy="9" r="2.3" fill="#232e2b"/>
+  </g>
+  <text x="93" y="41" class="title">Sparrow  /  v0.8</text>
+  <text x="868" y="40" text-anchor="end" class="small">It leaves a trace　·　为什么有 5 条工具结果，沙箱只返回了 3 次？</text>
+  <path d="M30 65H870 M30 416H870" stroke="#d1dbd4"/>
+  <text x="30" y="105" class="title">模型请求</text>
+  <text x="496" y="105" class="title red center">规则拦截 × 2</text>
+  <text x="765" y="105" class="title green center">沙箱返回 × 3</text>
+  <g fill="#fff" stroke="#d1dbd4">
+    <rect x="30" y="126" width="305" height="45" rx="10"/>
+    <rect x="30" y="182" width="305" height="45" rx="10"/>
+    <rect x="30" y="238" width="305" height="45" rx="10"/>
+    <rect x="30" y="294" width="305" height="45" rx="10"/>
+    <rect x="30" y="350" width="305" height="45" rx="10"/>
+  </g>
+  <g>
+    <text x="48" y="155" class="num">#2</text>
+    <text x="48" y="211" class="num">#4</text>
+    <text x="48" y="267" class="num">#6</text>
+    <text x="48" y="323" class="num">#8</text>
+    <text x="48" y="379" class="num">#10</text>
+    <text x="93" y="155" class="code">write_file(extra.txt)</text>
+    <text x="93" y="211" class="code">read_file(note.txt)</text>
+    <text x="93" y="267" class="code">read_file(note.txt)</text>
+    <text x="93" y="323" class="code">read_file(note.txt)</text>
+    <text x="93" y="379" class="code">write_file(answer.txt)</text>
+  </g>
+  <g stroke="#63847c" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M345 149H380"/>
+    <path d="M345 205H649"/>
+    <path d="M345 261H649"/>
+    <path d="M345 317H380"/>
+    <path d="M345 373H649"/>
+  </g>
+  <g fill="#ffede6" stroke="#efccbf">
+    <rect x="391" y="126" width="210" height="45" rx="10"/>
+    <rect x="391" y="294" width="210" height="45" rx="10"/>
+  </g>
+  <g fill="#e0f2e9" stroke="#b5ddca">
+    <rect x="660" y="182" width="210" height="45" rx="10"/>
+    <rect x="660" y="238" width="210" height="45" rx="10"/>
+    <rect x="660" y="350" width="210" height="45" rx="10"/>
+  </g>
+  <g class="center">
+    <text x="496" y="155" class="red">#3　不在可写名单</text>
+    <text x="765" y="211" class="green">#5　读到短码</text>
+    <text x="765" y="267" class="green">#7　再次读到短码</text>
+    <text x="496" y="323" class="red">#9　连续第三次读</text>
+    <text x="765" y="379" class="green">#11　写入答案</text>
+  </g>
+  <text x="30" y="457" class="title">#12　模型给出最终回复</text>
+  <text x="870" y="456" class="small" text-anchor="end">每个请求都收到了结果，两次拦截也各占一次工具预算。</text>
+</svg>

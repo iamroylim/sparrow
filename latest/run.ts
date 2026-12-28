@@ -8,6 +8,7 @@ import { languagePreference } from "./memory.ts"
 import { chatModel } from "./model.ts"
 import { sandbox } from "./sandbox.ts"
 import { openRun } from "./session.ts"
+import { trace } from "./trace.ts"
 
 const copyTask = "先读取 note.txt 文件，等待工具返回结果。得到结果之后，请新建文件 answer.txt，把刚才读到的内容原样写入。"
 const compactTask = "按顺序读取 part1.txt 到 part4.txt，每轮只读一段。把四段原样拼接，写入 answer.txt。"
@@ -29,7 +30,7 @@ function sandboxDemo() {
     writeFileSync(join(dir, "other.txt"), "private")
     const grant = { name: "note.txt", write: false }
     for (const name of ["note.txt", "other.txt"]) {
-      const result = sandbox(dir, {
+      const { content: result } = sandbox(dir, {
         id: "read", type: "function", function: { name: "read_file", arguments: JSON.stringify({ name }) },
       }, 2, grant)
       if (result !== (name === grant.name ? "hello" : "Error: ERR_ACCESS_DENIED")) {
@@ -51,7 +52,13 @@ function oneLine(value: unknown) {
 async function main() {
   const [mode, ...args] = process.argv.slice(2)
   if (mode === "--sandbox" && !args.length) return sandboxDemo()
-  const root = join(process.cwd(), ".sparrow", "v0.7")
+  const root = join(process.cwd(), ".sparrow", "v0.8")
+  // 回放在加载模型、读取偏好和创建任务之前就返回。即使原任务用的是真实模型也能离线查看。
+  if (mode === "--trace") {
+    if (args.length !== 1 || !/^[a-f0-9]{16}$/.test(args[0])) throw new Error("Usage: node run.ts --trace <runId>")
+    console.log(trace(join(root, args[0])))
+    return
+  }
   // 只有用户在命令行明确要求时才能改偏好。管理偏好本身不创建任务，也不调用模型。
   if (mode === "--remember") {
     const [language] = args
@@ -75,7 +82,7 @@ async function main() {
     (compact && (!args.length || (args.length === 1 && args[0] === "--pause"))) ||
     (resume && /^[a-f0-9]{16}$/.test(args[0]) &&
       (decision ? args.length === 2 && /^[1-9]\d*$/.test(args[1]) : args.length === 1))
-  if (!valid) throw new Error('Usage: node run.ts [--ask [--live] | --approve <runId> <position> | --reject <runId> <position> | --sandbox | --pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
+  if (!valid) throw new Error('Usage: node run.ts [--trace <runId> | --ask [--live] | --approve <runId> <position> | --reject <runId> <position> | --sandbox | --pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
 
   const id = resume ? args[0] : randomBytes(8).toString("hex")
   const dir = join(root, id)
@@ -110,6 +117,7 @@ async function main() {
     const entry = relative(process.cwd(), process.argv[1])
     const script = /^[\w./][\w./-]*$/.test(entry) ? entry : `-- '${entry.replaceAll("'", "'\\''")}'`
     console.log(`Resume: node ${script} --resume ${id}`)
+    console.log(`Trace: node ${script} --trace ${id}`)
 
     // 如果已有最终回复，直接显示它。下方仍会检查文件，防止把模型说的「成功」当成验收结果。
     const last = messages.at(-1)!

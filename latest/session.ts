@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
-import type { Message } from "./agent.ts"
+import type { Message, ToolOutcome } from "./agent.ts"
 import { approvals } from "./approvals.ts"
 import type { Language } from "./memory.ts"
 
@@ -41,7 +41,7 @@ export function openRun(dir: string, initial?: Settings & { task: string }) {
       }
       // CREATE TABLE 定义列。data TEXT 存 JSON 字符串，seq INTEGER PRIMARY KEY 是唯一行号。
       // 消息只追加、不删除，插入时省略 seq，SQLite 就会依次分配 1、2、3……
-      db.exec("CREATE TABLE config (data TEXT); CREATE TABLE messages (seq INTEGER PRIMARY KEY, data TEXT)")
+      db.exec("CREATE TABLE config (data TEXT); CREATE TABLE messages (seq INTEGER PRIMARY KEY, data TEXT, via TEXT)")
       db.exec("CREATE TABLE approvals (position INTEGER PRIMARY KEY, request TEXT NOT NULL, decision TEXT)")
 
       // INSERT INTO 每次新增一行。prepare 准备 SQL，? 留给参数，run(value) 绑定值并执行。
@@ -62,14 +62,15 @@ export function openRun(dir: string, initial?: Settings & { task: string }) {
       .map(row => JSON.parse(String(row.data)))
 
     // 后面每条消息都用同一条 INSERT，所以先准备好，等 append 时再传入具体内容。
-    const insert = db.prepare("INSERT INTO messages (data) VALUES (?)")
+    // 同一行保存消息和来源，避免写完消息就崩溃，回放却缺了它的来源。
+    const insert = db.prepare("INSERT INTO messages (data, via) VALUES (?, ?)")
 
     return {
       dir, settings, messages, approvals: approvals(db, messages), running: false,
-      append(message: Message) {
+      append(message: Message, via?: ToolOutcome["via"]) {
         // 初始化事务已经结束，每次 INSERT 都单独提交。先写数据库，成功后才更新内存。
         // 即使进程在这两行之间退出，重启时也能从数据库读回这条消息。
-        insert.run(JSON.stringify(message))
+        insert.run(JSON.stringify(message), via ?? null)
         messages.push(message)
       },
       close() { db.close() },

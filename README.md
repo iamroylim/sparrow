@@ -2,19 +2,19 @@
 
 用 TypeScript 从零写一个小而完整的 Agent Runtime。每一版只回答一个问题，保留一个可以独立运行的目录。
 
-从 [v0.1 模型与工具](./v0.1/README.md) 开始，接着读 [v0.2 中断恢复](./v0.2/README.md)、[v0.3 权限与预算](./v0.3/README.md)、[v0.4 跨任务记忆](./v0.4/README.md)、[v0.5 工作记忆](./v0.5/README.md)、[v0.6 工具沙箱](./v0.6/README.md)，或直接试试 [v0.6 写入审批](./v0.6/README.md)。各版本使用 Node.js 24，默认离线运行。
+从 [v0.1 模型与工具](./v0.1/README.md) 开始，接着读 [v0.2 中断恢复](./v0.2/README.md)、[v0.3 权限与预算](./v0.3/README.md)、[v0.4 跨任务记忆](./v0.4/README.md)、[v0.5 工作记忆](./v0.5/README.md)、[v0.6 工具沙箱](./v0.6/README.md)、[v0.7 写入审批](./v0.7/README.md)，或直接试试 [v0.8 只读回放](./v0.8/README.md)。各版本使用 Node.js 24，默认离线运行。
 
 ## 只看这次改了什么
 
 [latest/](./latest/README.md) 从 v0.3 开始跟随开发，文件路径保持不变。每次发布时，同一份代码还会保存在独立的版本目录里。旧版本可以随时运行。
 
 ```sh
-node latest/run.ts --ask            # 运行本版实验
-git diff --no-index -- v0.6 latest  # 只看 v0.6 到当前版本的变化
+node latest/run.ts --loop           # 运行后，复制终端里 Trace 后的命令回看过程
+git diff --no-index -- v0.7 latest  # 只看 v0.7 到当前版本的变化
 git log -p -- latest/agent.ts       # 按提交看核心循环的演变
 ```
 
-只看主循环怎么暂停，运行 `git diff --no-index -- v0.6/agent.ts latest/agent.ts`。直接比较两个目录或文件时，退出码 1 表示找到了差异。
+只看主循环怎样记下工具结果的来源，运行 `git diff --no-index -- v0.7/agent.ts latest/agent.ts`。直接比较两个目录或文件时，退出码 1 表示找到了差异。
 
 ## [v0.1 · It works](./v0.1/README.md)
 
@@ -121,3 +121,17 @@ node v0.7/run.ts --ask
 ![第 4 条消息是写入请求，恢复仍在等待，批准或拒绝之后才有第 5 条工具结果](./v0.7/approval.svg)
 
 [跑审批实验](./v0.7/README.md) · [看主循环在哪停下](./v0.7/agent.ts#L52-L67) · [看如何记住人的决定](./v0.7/approvals.ts#L10-L38)
+
+## [v0.8 · It leaves a trace](./v0.8/README.md)
+
+**复制一个文件，为什么扣了 5 次工具预算，沙箱只返回了 3 次？**
+
+```sh
+node v0.8/run.ts --loop
+```
+
+在同一个目录执行终端里 `Trace` 后的命令。Sparrow 从 SQLite 读出每次请求的去向。多写一个文件、连续第三次读取短码，都被规则拦住了。两次拒绝都要回给模型，所以都占预算。
+
+![五次请求有两次被规则拦截，其余三次由沙箱回传结果](./v0.8/trace.svg)
+
+[看审批前后的回放](./v0.8/README.md) · [看来源如何保存](./v0.8/agent.ts#L61-L73) · [看如何还原时间线](./v0.8/trace.ts)
