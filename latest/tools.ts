@@ -4,6 +4,8 @@ import {
 import { join } from "node:path"
 import type { Call } from "./agent.ts"
 
+export const maxBytes = 64 * 1024
+
 function tool(name: string, description: string, keys: string[]) {
   return {
     type: "function",
@@ -59,8 +61,13 @@ export function execute(workspace: string, call: Call, position: number): string
         // 不跟随指向工作目录之外的符号链接。
         const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
         try {
-          if (!fstatSync(fd).isFile()) return "Error: expected a regular file"
-          return readFileSync(fd, "utf8")
+          const file = fstatSync(fd)
+          if (!file.isFile()) return "Error: expected a regular file"
+          // 超过管道预算就整次拒绝，不能把截断的内容当作完整文件。
+          if (file.size > maxBytes) return "Error: tool output too large"
+          // 无效的 UTF-8 字节会变成替换字符「�」，传回去时可能比原文件更大。
+          const text = readFileSync(fd, "utf8")
+          return Buffer.byteLength(text) > maxBytes ? "Error: tool output too large" : text
         } finally {
           closeSync(fd)
         }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test, type TestContext } from "node:test"
@@ -91,4 +91,37 @@ test("恢复按实际写入的 UTF-8 字节核对内容", t => {
   const call = { type: "function" as const, id: "a", function: { name: "write_file", arguments: args } }
   assert.equal(execute(dir, call, 2), "Created answer.txt")
   assert.equal(execute(dir, call, 2), "Created answer.txt")
+})
+
+test("工具写完却迟迟不退出，超时后恢复仍能认出原文件", t => {
+  // 只改临时副本，让真实工具在写完之后卡住，避免给运行时代码添加测试开关。
+  const cwd = workspace(t)
+  for (const file of readdirSync(import.meta.dirname)) {
+    if (file === "package.json" || (file.endsWith(".ts") && !file.endsWith(".test.ts"))) {
+      copyFileSync(join(import.meta.dirname, file), join(cwd, file))
+    }
+  }
+  const cli = (...args: string[]) => execFileSync(process.execPath, ["run.ts", ...args], {
+    cwd, encoding: "utf8", env: { SPARROW_PARENT_MARKER: "parent" }, stdio: "pipe", timeout: 10000,
+  })
+  const id = cli("--pause").match(/^Run: (\w+)$/m)![1]
+  const dir = join(cwd, ".sparrow", "v0.6", id)
+  const worker = join(cwd, "worker.ts")
+  const original = readFileSync(worker, "utf8")
+  writeFileSync(worker, original + `
+    if (process.env.SPARROW_PARENT_MARKER || process.permission.has("fs.read", "state.sqlite")) process.exit(9)
+    setInterval(() => {}, 1000)
+  `)
+  assert.throws(() => cli("--resume", id), /Tool timed out/)
+  const path = join(dir, "answer.txt")
+  const before = statSync(path, { bigint: true })
+  const session = openRun(dir)
+  session.close()
+  assert.deepEqual(session.messages.map(m => m.role), ["user", "assistant", "tool", "assistant"])
+
+  writeFileSync(worker, original)
+  assert.match(cli("--resume", id), /✓ note.txt = answer.txt/)
+  const after = statSync(path, { bigint: true })
+  assert.equal(after.ino, before.ino)
+  assert.equal(after.mtimeNs, before.mtimeNs)
 })

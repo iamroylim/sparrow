@@ -1,10 +1,12 @@
 import { createHash, randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 import { run } from "./agent.ts"
 import { demos, parts } from "./demo.ts"
 import { languagePreference } from "./memory.ts"
 import { chatModel } from "./model.ts"
+import { sandbox } from "./sandbox.ts"
 import { openRun } from "./session.ts"
 
 const copyTask = "先读取 note.txt 文件，等待工具返回结果。得到结果之后，请新建文件 answer.txt，把刚才读到的内容原样写入。"
@@ -19,9 +21,31 @@ function liveModel() {
   return { key, model: chatModel(SPARROW_BASE_URL, SPARROW_MODEL, SPARROW_API_KEY) }
 }
 
+// 用两个真实存在的文件单独验证第二层限制。故意让第二次调用请求授权范围外的文件。
+function sandboxDemo() {
+  const dir = mkdtempSync(join(tmpdir(), "sparrow-sandbox-"))
+  try {
+    writeFileSync(join(dir, "note.txt"), "hello")
+    writeFileSync(join(dir, "other.txt"), "private")
+    const grant = { name: "note.txt", write: false }
+    for (const name of ["note.txt", "other.txt"]) {
+      const result = sandbox(dir, {
+        id: "read", type: "function", function: { name: "read_file", arguments: JSON.stringify({ name }) },
+      }, 2, grant)
+      if (result !== (name === grant.name ? "hello" : "Error: ERR_ACCESS_DENIED")) {
+        throw new Error("Sandbox check failed")
+      }
+      console.log(`read_file(${name}) → ${result}`)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 async function main() {
   const [mode, ...args] = process.argv.slice(2)
-  const root = join(process.cwd(), ".sparrow", "v0.5")
+  if (mode === "--sandbox" && !args.length) return sandboxDemo()
+  const root = join(process.cwd(), ".sparrow", "v0.6")
   // 只有用户在命令行明确要求时才能改偏好。管理偏好本身不创建任务，也不调用模型。
   if (mode === "--remember") {
     const [language] = args
@@ -41,7 +65,7 @@ async function main() {
   const valid = !mode || mode === "--live" || ((mode === "--pause" || mode === "--loop") && !args.length) ||
     (compact && (!args.length || (args.length === 1 && args[0] === "--pause"))) ||
     (resume && args.length === 1 && /^[a-f0-9]{16}$/.test(args[0]))
-  if (!valid) throw new Error('Usage: node run.ts [--pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
+  if (!valid) throw new Error('Usage: node run.ts [--sandbox | --pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
 
   const id = resume ? args[0] : randomBytes(8).toString("hex")
   const dir = join(root, id)

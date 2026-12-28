@@ -2,7 +2,8 @@ import { lstatSync } from "node:fs"
 import { join } from "node:path"
 import type { Call } from "./agent.ts"
 import type { Session } from "./session.ts"
-import { execute, validName } from "./tools.ts"
+import { sandbox } from "./sandbox.ts"
+import { validName } from "./tools.ts"
 
 // 一轮模型回复可以要求执行很多工具。先算整批能否执行，避免预算只够写第一个文件。
 export function checkBudget(session: Session, pending: number) {
@@ -78,7 +79,8 @@ export function guardedCall(session: Session, call: Call): string {
   const { dir, messages, settings } = session
   const name = filename(call)
   if (!name) return "Error: invalid file name"
-  if (call.function.name === "write_file") {
+  const write = call.function.name === "write_file"
+  if (write) {
     // 允许写哪些文件由启动任务的人决定。模型自己传入的参数不能扩大权限。
     if (!Array.isArray(settings.writable) || !settings.writable.includes(name)) {
       return "Error: DENIED. This file is not writable."
@@ -89,5 +91,6 @@ export function guardedCall(session: Session, call: Call): string {
   } else {
     return "Error: DENIED. Unknown tool."
   }
-  return execute(dir, call, messages.length)
+  // 只把这一次批准的文件和读写方式交给沙箱，不传整个任务的可写名单。
+  return sandbox(dir, call, messages.length, { name, write })
 }

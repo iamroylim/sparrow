@@ -1,0 +1,140 @@
+import { createHash, randomBytes } from "node:crypto"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, relative } from "node:path"
+import { run } from "./agent.ts"
+import { demos, parts } from "./demo.ts"
+import { languagePreference } from "./memory.ts"
+import { chatModel } from "./model.ts"
+import { sandbox } from "./sandbox.ts"
+import { openRun } from "./session.ts"
+
+const copyTask = "先读取 note.txt 文件，等待工具返回结果。得到结果之后，请新建文件 answer.txt，把刚才读到的内容原样写入。"
+const compactTask = "按顺序读取 part1.txt 到 part4.txt，每轮只读一段。把四段原样拼接，写入 answer.txt。"
+
+function liveModel() {
+  const { SPARROW_BASE_URL, SPARROW_MODEL, SPARROW_API_KEY } = process.env
+  if (!SPARROW_BASE_URL || !SPARROW_MODEL) throw new Error("Set SPARROW_BASE_URL and SPARROW_MODEL")
+  // 把服务地址和模型名算成一个用于比较的字符串。恢复时重新计算，防止把历史发给别的服务。
+  // 密钥不参与计算，也不存进数据库，所以换密钥不影响恢复。
+  const key = createHash("sha256").update(JSON.stringify([SPARROW_BASE_URL, SPARROW_MODEL])).digest("hex")
+  return { key, model: chatModel(SPARROW_BASE_URL, SPARROW_MODEL, SPARROW_API_KEY) }
+}
+
+// 用两个真实存在的文件单独验证第二层限制。故意让第二次调用请求授权范围外的文件。
+function sandboxDemo() {
+  const dir = mkdtempSync(join(tmpdir(), "sparrow-sandbox-"))
+  try {
+    writeFileSync(join(dir, "note.txt"), "hello")
+    writeFileSync(join(dir, "other.txt"), "private")
+    const grant = { name: "note.txt", write: false }
+    for (const name of ["note.txt", "other.txt"]) {
+      const result = sandbox(dir, {
+        id: "read", type: "function", function: { name: "read_file", arguments: JSON.stringify({ name }) },
+      }, 2, grant)
+      if (result !== (name === grant.name ? "hello" : "Error: ERR_ACCESS_DENIED")) {
+        throw new Error("Sandbox check failed")
+      }
+      console.log(`read_file(${name}) → ${result}`)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+async function main() {
+  const [mode, ...args] = process.argv.slice(2)
+  if (mode === "--sandbox" && !args.length) return sandboxDemo()
+  const root = join(process.cwd(), ".sparrow", "v0.6")
+  // 只有用户在命令行明确要求时才能改偏好。管理偏好本身不创建任务，也不调用模型。
+  if (mode === "--remember") {
+    const [language] = args
+    if (args.length !== 1 || (language !== "zh" && language !== "en")) {
+      throw new Error("Usage: node run.ts --remember zh|en")
+    }
+    console.log("Language:", languagePreference(root, language))
+    return
+  }
+  if (!args.length && (mode === "--memory" || mode === "--forget")) {
+    const language = mode === "--forget" ? languagePreference(root, "forget") : languagePreference(root)
+    console.log("Language:", language ?? "unset")
+    return
+  }
+  const resume = mode === "--resume"
+  const compact = mode === "--compact"
+  const valid = !mode || mode === "--live" || ((mode === "--pause" || mode === "--loop") && !args.length) ||
+    (compact && (!args.length || (args.length === 1 && args[0] === "--pause"))) ||
+    (resume && args.length === 1 && /^[a-f0-9]{16}$/.test(args[0]))
+  if (!valid) throw new Error('Usage: node run.ts [--sandbox | --pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
+
+  const id = resume ? args[0] : randomBytes(8).toString("hex")
+  const dir = join(root, id)
+  const live = mode === "--live" ? liveModel() : undefined
+  const task = mode === "--live" ? args.join(" ").trim() : ""
+  // 只在新任务开始前读一次。偏好读取失败时，不会留下半个任务目录。
+  const language = resume ? undefined : languagePreference(root)
+  const code = randomBytes(4).toString("hex")
+  if (!resume) {
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    if (compact) {
+      for (const [i, part] of parts.entries()) {
+        writeFileSync(join(dir, part + ".txt"), code.slice(2 * i, 2 * i + 2), { flag: "wx" })
+      }
+    } else {
+      writeFileSync(join(dir, "note.txt"), code, { flag: "wx" })
+    }
+  }
+
+  // 新任务把当前偏好和原始短码一起存进自己的配置。恢复时只给目录，沿用当时的配置。
+  const session = openRun(dir, resume ? undefined : {
+    task: task || (compact ? compactTask : copyTask), modelKey: live?.key, expected: task ? undefined : code,
+    language,
+    demo: compact ? "compact" : mode === "--loop" ? "loop" : "copy",
+    // 默认任务只需要新建 answer.txt。自定义任务默认只读。
+    writable: task ? [] : ["answer.txt"],
+  })
+  try {
+    const { settings, messages } = session
+    console.log(`Run: ${id}\nWorkspace: ${dir}\nTask: ${messages[0].content}`)
+    const entry = relative(process.cwd(), process.argv[1])
+    const script = /^[\w./][\w./-]*$/.test(entry) ? entry : `-- '${entry.replaceAll("'", "'\\''")}'`
+    console.log(`Resume: node ${script} --resume ${id}`)
+
+    // 如果已有最终回复，直接显示它。下方仍会检查文件，防止把模型说的「成功」当成验收结果。
+    const last = messages.at(-1)!
+    if (last.role === "assistant" && !last.tool_calls?.length) {
+      console.log("Agent (saved):", last.content)
+    } else {
+      const target = settings.modelKey ? live ?? liveModel() : undefined
+      if (target?.key !== settings.modelKey) throw new Error("Model or endpoint changed")
+      const model = target?.model ?? demos[settings.demo ?? "copy"]
+      for await (const message of run(session, model)) {
+        if (message.role === "tool") {
+          console.log("  ←", message.content)
+          // 收到工具结果时它已经入库。这里退出会关闭连接，下一次启动从保存的位置继续。
+          if (mode === "--pause" || (compact && args[0] === "--pause" && message.tool_call_id === parts.at(-1))) {
+            console.log(compact ? "Paused after reading all four parts." : "Paused after the first tool result.")
+            return
+          }
+        } else if (message.tool_calls?.length) {
+          for (const { function: fn } of message.tool_calls) console.log("  →", fn.name, fn.arguments)
+        } else console.log("Agent:", message.content)
+      }
+    }
+
+    if (settings.expected) {
+      const answer = join(dir, "answer.txt")
+      if (!existsSync(answer) || readFileSync(answer, "utf8") !== settings.expected) {
+        throw new Error("Copy failed: answer.txt is missing or differs from the original code")
+      }
+      console.log(settings.demo === "compact" ? "✓ All four parts match answer.txt" : "✓ note.txt = answer.txt")
+    }
+  } finally {
+    session.close()
+  }
+}
+
+main().catch(error => {
+  console.error(error.message)
+  process.exitCode = 1
+})
