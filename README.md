@@ -2,7 +2,17 @@
 
 用 TypeScript 从零写一个小而完整的 Agent Runtime。每一版只回答一个问题，保留一个可以独立运行的目录。
 
-从 [v0.1 · It works](./v0.1/README.md) 开始读，或直接试试 [v0.2 · It survives](./v0.2/README.md)。两个版本都使用 Node.js 24，默认离线运行。
+从 [v0.1 模型与工具](./v0.1/README.md) 开始，接着读 [v0.2 中断恢复](./v0.2/README.md)，或直接试试 [v0.3 权限与预算](./v0.3/README.md)。各版本使用 Node.js 24，默认离线运行。
+
+## 只看这次改了什么
+
+[latest/](./latest/README.md) 从 v0.3 开始跟随开发，文件路径保持不变。每次发布时，同一份代码还会保存在独立的版本目录里。旧版本可以随时运行。
+
+```sh
+node latest/run.ts               # 运行当前版本
+git diff main -- latest/         # 在开发分支对照上一次发布
+git log -p -- latest/agent.ts    # 按提交看核心循环的演变
+```
 
 ## [v0.1 · It works](./v0.1/README.md)
 
@@ -37,3 +47,17 @@ SQLite 保存每一条消息。还有一个更棘手的时机，文件已经创�
 ![进程 A 在写完文件后退出，进程 B 核对硬链接并补齐工具结果](./v0.2/recovery.svg)
 
 [读恢复过程](./v0.2/README.md) · [看核心循环](./v0.2/agent.ts) · [看 SQLite 存储](./v0.2/session.ts)
+
+## [v0.3 · It behaves](./v0.3/README.md)
+
+**模型连续三次要求读同一个文件，运行时该继续读吗？**
+
+```sh
+node v0.3/run.ts --loop
+```
+
+这个离线案例故意让模型走弯路。它先想多写一个文件，后来又反复读取短码。运行时把每次拒绝的原因都交回模型，模型可以利用上一次结果继续做事。
+
+![五次请求里只执行了三次文件操作，其余两次分别因越权和重复而被拒绝](./v0.3/guard.svg)
+
+[看五次请求的经过](./v0.3/README.md) · [看工具执行前的判断](./v0.3/guard.ts) · [看交替读取的测试](./v0.3/loop.test.ts)

@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="534" viewBox="0 0 900 534" role="img" aria-labelledby="title desc">
+  <title id="title">Sparrow v0.3 · It behaves</title>
+  <desc id="desc">模型请求创建 extra.txt 被拒绝。读取两次 note.txt 后，第三次被拦截。模型复用之前的短码写入 answer.txt。每条结果都占用一个名额。</desc>
+  <defs>
+    <style>
+      text { font: 17px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #1d3934 }
+      .title { font-weight: 700; font-size: 20px }
+      .small { font-size: 15px; fill: #536c65 }
+      .code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 16px }
+      .bold { font-weight: 600 }
+      .center { text-anchor: middle }
+      .green { fill: #176047 }
+      .warm { fill: #a14222 }
+    </style>
+  </defs>
+  <rect width="900" height="534" rx="18" fill="#f8f8f3"/>
+  <g transform="translate(30 17)">
+    <path fill="#975b33" d="M0 12 15 15 24 3 34 1 41 9 38 21 26 30 13 26Z"/>
+    <path fill="#edb264" d="m39 9 10 4-10 3z"/>
+    <path fill="#f7dbad" d="M21 17 39 13 38 21 26 30 13 26Z"/>
+    <path fill="#50382c" d="m0 12 16 3 12 2-15 9z"/>
+    <circle cx="34" cy="9" r="2.3" fill="#232e2b"/>
+  </g>
+  <text x="93" y="41" class="title">Sparrow  /  v0.3</text>
+  <text x="868" y="40" text-anchor="end" class="small">It behaves　·　5 次请求，3 次实际读写</text>
+  <path d="M30 65H870" fill="none" stroke="#d1dbd4"/>
+  <g class="small">
+    <text x="78" y="95">模型请求</text>
+    <text x="332" y="95">运行时的决定</text>
+    <text x="496" y="95">回给模型的结果</text>
+    <text x="751" y="95">已用请求数</text>
+  </g>
+  <path d="M46 135V404" fill="none" stroke="#becfc5" stroke-width="2"/>
+  <g transform="translate(0 135)">
+    <circle cx="46" r="15" fill="#ad5227"/>
+    <text x="46" y="6" class="center bold" style="fill:white">1</text>
+    <text x="78" y="6">写入 <tspan class="code">extra.txt</tspan></text>
+    <path d="M267 0H302M296 -5L302 0 296 5" stroke="#789186" fill="none" stroke-width="1.6"/>
+    <rect x="328" y="-17" width="108" height="34" rx="9" fill="#fae5d6"/>
+    <text x="382" y="6" class="center bold warm">拒绝</text>
+    <text x="496" y="-4" class="code bold warm">DENIED</text>
+    <text x="496" y="18" class="small">不在可写名单里</text>
+    <g transform="translate(746 -7)">
+      <rect x="0" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="20" width="15" height="13" rx="3" fill="#dce3de"/>
+      <rect x="40" width="15" height="13" rx="3" fill="#dce3de"/>
+      <rect x="60" width="15" height="13" rx="3" fill="#dce3de"/>
+      <rect x="80" width="15" height="13" rx="3" fill="#dce3de"/>
+      <rect x="100" width="15" height="13" rx="3" fill="#dce3de"/>
+    </g>
+  </g>
+  <g transform="translate(0 202)">
+    <circle cx="46" r="15" fill="#287358"/>
+    <text x="46" y="6" class="center bold" style="fill:white">2</text>
+    <text x="78" y="6">读取 <tspan class="code">note.txt</tspan></text>
+    <path d="M267 0H302M296 -5L302 0 296 5" stroke="#789186" fill="none" stroke-width="1.6"/>
+    <rect x="328" y="-17" width="108" height="34" rx="9" fill="#dfeee5"/>
+    <text x="382" y="6" class="center bold green">执行</text>
+    <text x="496" y="-4" class="code bold green">0e032c12</text>
+    <text x="496" y="18" class="small">第一次读到短码</text>
+    <g transform="translate(746 -7)">
+      <rect x="0" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="20" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="40" width="15" height="13" rx="3" fill="#dce3de"/>
+      <rect x="60" width="15" height="13" rx="3" fill="#dce3de"/>
+      <rect x="80" width="15" height="13" rx="3" fill="#dce3de"/>
+      <rect x="100" width="15" height="13" rx="3" fill="#dce3de"/>
+    </g>
+  </g>
+  <g transform="translate(0 269)">
+    <circle cx="46" r="15" fill="#287358"/>
+    <text x="46" y="6" class="center bold" style="fill:white">3</text>
+    <text x="78" y="6">读取 <tspan class="code">note.txt</tspan></text>
+    <path d="M267 0H302M296 -5L302 0 296 5" stroke="#789186" fill="none" stroke-width="1.6"/>
+    <rect x="328" y="-17" width="108" height="34" rx="9" fill="#dfeee5"/>
+    <text x="382" y="6" class="center bold green">执行</text>
+    <text x="496" y="-4" class="code bold green">0e032c12</text>
+    <text x="496" y="18" class="small">第二次得到相同结果</text>
+    <g transform="translate(746 -7)">
+      <rect x="0" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="20" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="40" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="60" width="15" height="13" rx="3" fill="#dce3de"/>
+      <rect x="80" width="15" height="13" rx="3" fill="#dce3de"/>
+      <rect x="100" width="15" height="13" rx="3" fill="#dce3de"/>
+    </g>
+  </g>
+  <g transform="translate(0 336)">
+    <circle cx="46" r="15" fill="#ad5227"/>
+    <text x="46" y="6" class="center bold" style="fill:white">4</text>
+    <text x="78" y="6">读取 <tspan class="code">note.txt</tspan></text>
+    <path d="M267 0H302M296 -5L302 0 296 5" stroke="#789186" fill="none" stroke-width="1.6"/>
+    <rect x="328" y="-17" width="108" height="34" rx="9" fill="#fae5d6"/>
+    <text x="382" y="6" class="center bold warm">拦截</text>
+    <text x="496" y="-4" class="code bold warm">REPEATED_READ</text>
+    <text x="496" y="18" class="small">第三次请求，跳过磁盘读取</text>
+    <g transform="translate(746 -7)">
+      <rect x="0" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="20" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="40" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="60" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="80" width="15" height="13" rx="3" fill="#dce3de"/>
+      <rect x="100" width="15" height="13" rx="3" fill="#dce3de"/>
+    </g>
+  </g>
+  <g transform="translate(0 403)">
+    <circle cx="46" r="15" fill="#287358"/>
+    <text x="46" y="6" class="center bold" style="fill:white">5</text>
+    <text x="78" y="6">写入 <tspan class="code">answer.txt</tspan></text>
+    <path d="M267 0H302M296 -5L302 0 296 5" stroke="#789186" fill="none" stroke-width="1.6"/>
+    <rect x="328" y="-17" width="108" height="34" rx="9" fill="#dfeee5"/>
+    <text x="382" y="6" class="center bold green">执行</text>
+    <text x="496" y="-4" class="code bold green">Created answer.txt</text>
+    <text x="496" y="18" class="small">复用之前读到的短码</text>
+    <g transform="translate(746 -7)">
+      <rect x="0" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="20" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="40" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="60" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="80" width="15" height="13" rx="3" fill="#287358"/>
+      <rect x="100" width="15" height="13" rx="3" fill="#dce3de"/>
+    </g>
+  </g>
+  <rect x="28" y="451" width="844" height="59" rx="12" fill="#e5eee7"/>
+  <text x="52" y="487" class="bold green">验收通过　·　note.txt 与 answer.txt 内容一致</text>
+  <text x="844" y="487" class="bold" text-anchor="end">剩余 1 次</text>
+</svg>
