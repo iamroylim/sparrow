@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sparrow v1.0 · 跟着一条写入请求走</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: var(--foreground, light-dark(#1d3934, #eff6f2));
+    --sub: var(--muted-foreground, light-dark(#536c65, #afc7c1));
+    --line: var(--border, light-dark(#d1dbd4, #394b47));
+    --green: light-dark(#14614b, #79e1bc);
+    --gold: light-dark(#8d4413, #ffc478);
+    --blue: light-dark(#315b93, #9ac9ff);
+    --round: var(--radius, 12px);
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 15px/1.65 var(--font-sans, system-ui, sans-serif); color: var(--ink) }
+  main { max-width: 760px; margin: 16px auto }
+  header, footer, .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap }
+  header, footer, small { font-size: 13px; color: var(--sub) }
+  code, b, output { font-family: var(--font-mono, ui-monospace, monospace) }
+  nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 19px; margin: 15px 0 }
+  button { font: inherit; color: inherit; font-weight: 600; cursor: pointer; background: transparent; padding: 7px 14px; border: 1px solid var(--line); border-radius: var(--round) }
+  button:hover { border-color: currentColor }
+  button:focus-visible { outline: 3px solid var(--ring, var(--blue)); outline-offset: 3px }
+  nav button { position: relative; padding: 12px 0 }
+  nav button:not(:last-child)::after { content: "→"; color: var(--sub); position: absolute; right: -19px; top: 30%; width: 18px }
+  nav code { display: block; font-size: 12px; font-weight: 400 }
+  button[aria-current="step"], #approve, #next { color: var(--green); border-color: currentColor; background: color-mix(in srgb, currentColor 8%, transparent) }
+  #reject, #steps button[aria-current="step"]:nth-child(3) { color: var(--gold) }
+  section { padding: 16px; border: 1px solid var(--line); border-radius: var(--round) }
+  h2 { font-size: 18px; margin: 0 }
+  p { margin: 8px 0 16px }
+  .data { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px }
+  .part { display: grid; text-align: center; min-width: 44px; flex: 1 }
+  b { font-size: 21px; color: var(--green); border-bottom: 2px solid currentColor }
+  .older b { color: var(--blue) }
+  .file { flex: 2.6; text-align: center }
+  output { display: block; font-weight: 600; font-size: 17px }
+  footer { margin-top: 14px }
+  [hidden] { display: none }
+  @media (max-width: 520px) {
+    nav { gap: 6px }
+    nav button { font-size: 13px }
+    nav code { font-size: 10px }
+    nav button::after, .arrow { display: none }
+    .file { flex-basis: 100% }
+    .data { gap: 8px }
+  }
+</style>
+<main>
+  <header><strong>Sparrow v1.0　/　--tour</strong><span>离线图解 · 只模拟，不读写文件</span></header>
+  <nav id="steps" aria-label="选择运行步骤">
+    <button>① 读四段<code>sandbox.ts</code></button>
+    <button>② 补首段<code>agent.ts</code></button>
+    <button>③ 等审批<code>guard.ts</code></button>
+    <button>④ 看回放<code>trace.ts</code></button>
+  </nav>
+  <section aria-live="polite" aria-atomic="true">
+    <div class="row"><h2 id="title"></h2><small id="position"></small></div>
+    <p id="body"></p>
+    <div class="data">
+      <div class="part" id="first"><b>53</b><small id="source"></small></div>
+      <div class="part"><b>a6</b><small>第 2 轮</small></div>
+      <div class="part"><b>4b</b><small>第 3 轮</small></div>
+      <div class="part"><b>9c</b><small>第 4 轮</small></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="file"><small>answer.txt</small><output id="file"></output></div>
+    </div>
+    <div class="row">
+      <small id="counts"></small>
+      <div id="choice">
+        <button id="reject">拒绝</button>
+        <button id="approve">批准写入</button>
+      </div>
+      <button id="next"></button>
+    </div>
+  </section>
+  <footer><span>SQLite 保存每轮请求和结果，回放时只读这份记录。</span><code id="lines"></code></footer>
+</main>
+<script>
+  const el = id => document.getElementById(id)
+  const steps = [...el("steps").children]
+  let decision
+  function show(step) {
+    const done = step === 3 && decision !== undefined
+    const written = done && decision
+    const pages = [
+      ["模型每次只读一个文件", "每轮先保存模型的读取请求，再让沙箱读文件，最后保存工具结果。算上最初的用户任务，一共留下 9 条消息。", "#1–9", "agent.ts L56–81"],
+      ["最近三轮里少了 53", "模型下一次只能看到最近三轮和额外补入的信息。工作记忆从历史里取回第一段的请求与结果，省去一次文件读取。", "#1–9", "agent.ts L85–96"],
+      ["模型想写入 53a64b9c", "写入请求已经存成第 10 条消息。运行时在调用沙箱前暂停，等你决定。此时重新启动，仍会停在这里。", "#10 待审批", "guard.ts L90–102"],
+      done ? [written ? "批准后，沙箱写入一次" : "拒绝后，沙箱没有写文件",
+        written ? "第 11 条是沙箱的写入结果，第 12 条是模型的回复。程序还会独立读取答案文件，检查它是否等于原始短码。" :
+        "第 11 条是运行时返回的 REJECTED，第 12 条是模型的回复。拒绝也算一条工具结果，所以工具结果比沙箱返回多一次。", "#11–12", "trace.ts L48–69"] :
+        ["记录停在第 10 条", "回放只展示已保存的记录。没有写入结果，因为你还没做决定。返回审批就能继续。", "#10 待审批", "trace.ts L48–69"]
+    ]
+    steps.forEach((button, i) => button.setAttribute("aria-current", i === step ? "step" : "false"))
+    const [title, body, position, lines] = pages[step]
+    for (const [id, value] of Object.entries({ title, body, position, lines })) el(id).textContent = value
+    el("first").classList.toggle("older", step > 0)
+    el("source").textContent = step ? "工作记忆" : "第 1 轮"
+    el("file").textContent = written ? "53a64b9c" : "未创建"
+    el("counts").textContent = "工具结果 " + (done ? 5 : 4) + "　·　沙箱返回 " + (written ? 5 : 4)
+    el("choice").hidden = step !== 2
+    el("next").hidden = step === 2
+    el("next").textContent = step < 3 ? "下一步 →" : done ? "换个决定" : "返回审批"
+    el("next").onclick = () => show(step < 3 ? step + 1 : 2)
+    if (step === 2) decision = undefined
+  }
+  steps.forEach((button, i) => button.onclick = () => show(i))
+  el("reject").onclick = () => { decision = false; show(3) }
+  el("approve").onclick = () => { decision = true; show(3) }
+  show(2)
+</script>
+</html>

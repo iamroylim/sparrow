@@ -137,7 +137,7 @@ test("工具写完却迟迟不退出，超时后恢复仍能认出原文件", t 
     cwd, encoding: "utf8", env: { SPARROW_PARENT_MARKER: "parent" }, stdio: "pipe", timeout: 10000,
   })
   const id = cli("--pause").match(/^Run: (\w+)$/m)![1]
-  const dir = join(cwd, ".sparrow", "v0.9", id)
+  const dir = join(cwd, ".sparrow", "v1.0", id)
   const worker = join(cwd, "worker.ts")
   const original = readFileSync(worker, "utf8")
   writeFileSync(worker, original + `

@@ -54,7 +54,7 @@ async function main() {
   const [mode, ...args] = process.argv.slice(2)
   if (mode === "--eval" && !args.length) return runEval()
   if (mode === "--sandbox" && !args.length) return sandboxDemo()
-  const root = join(process.cwd(), ".sparrow", "v0.9")
+  const root = join(process.cwd(), ".sparrow", "v1.0")
   // 回放在加载模型、读取偏好和创建任务之前就返回。即使原任务用的是真实模型也能离线查看。
   if (mode === "--trace") {
     if (args.length !== 1 || !/^[a-f0-9]{16}$/.test(args[0])) throw new Error("Usage: node run.ts --trace <runId>")
@@ -77,14 +77,17 @@ async function main() {
   }
   const decision = mode === "--approve" ? "approve" : mode === "--reject" ? "reject" : undefined
   const resume = mode === "--resume" || !!decision
-  const ask = mode === "--ask"
-  const compact = mode === "--compact"
+  // 组合四段拼接与逐笔审批。恢复只读这两个已有设置，无需另写一套执行循环。
+  const tour = mode === "--tour"
+  const ask = mode === "--ask" || tour
+  const compact = mode === "--compact" || tour
   const valid = !mode || mode === "--live" || ((mode === "--pause" || mode === "--loop") && !args.length) ||
-    (ask && (!args.length || (args.length === 1 && args[0] === "--live"))) ||
-    (compact && (!args.length || (args.length === 1 && args[0] === "--pause"))) ||
+    (tour && !args.length) ||
+    (mode === "--ask" && (!args.length || (args.length === 1 && args[0] === "--live"))) ||
+    (mode === "--compact" && (!args.length || (args.length === 1 && args[0] === "--pause"))) ||
     (resume && /^[a-f0-9]{16}$/.test(args[0]) &&
       (decision ? args.length === 2 && /^[1-9]\d*$/.test(args[1]) : args.length === 1))
-  if (!valid) throw new Error('Usage: node run.ts [--eval | --trace <runId> | --ask [--live] | --approve <runId> <position> | --reject <runId> <position> | --sandbox | --pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
+  if (!valid) throw new Error('Usage: node run.ts [--tour | --eval | --trace <runId> | --ask [--live] | --approve <runId> <position> | --reject <runId> <position> | --sandbox | --pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
 
   const id = resume ? args[0] : randomBytes(8).toString("hex")
   const dir = join(root, id)
@@ -120,6 +123,8 @@ async function main() {
     const script = /^[\w./][\w./-]*$/.test(entry) ? entry : `-- '${entry.replaceAll("'", "'\\''")}'`
     console.log(`Resume: node ${script} --resume ${id}`)
     console.log(`Trace: node ${script} --trace ${id}`)
+    const teaching = settings.demo === "compact" && settings.askBeforeWrite
+    if (tour) console.log("每轮读一段。读完第四段，第一段就会滑出最近三轮。")
 
     // 如果已有最终回复，直接显示它。下方仍会检查文件，防止把模型说的「成功」当成验收结果。
     const last = messages.at(-1)!
@@ -141,7 +146,7 @@ async function main() {
           }
         } else if (message.tool_calls?.length) {
           for (const { function: fn } of message.tool_calls) {
-            if (settings.askBeforeWrite) console.log("  →", show(fn.name))
+            if (settings.askBeforeWrite && !teaching) console.log("  →", show(fn.name))
             else console.log("  →", fn.name, fn.arguments)
           }
         } else console.log("Agent:", show(message.content))
@@ -150,6 +155,7 @@ async function main() {
 
     const pending = session.approvals.pending()
     if (pending) {
+      if (teaching) console.log("工作记忆补回了第一段。先用 Trace 查看记录，再选 Approve 或 Reject。")
       // 用与工具相同的 JSON 解析结果展示内容，换行等控制字符保持转义。
       const { name, text } = JSON.parse(pending.call.function.arguments)
       console.log(`Pending write #${pending.position}: ${oneLine({ name, text })}`)
