@@ -120,6 +120,48 @@ test("模型提前猜了内容，即使工具成功且模型报告完成，默�
   await assert.rejects(cli, { code: 1, stdout: /Agent: finished/, stderr: /Copy failed/ })
 })
 
+test("审批前先核对模型，配置错误不会让批准生效，拒绝后按原 ID 回传给模型", async t => {
+  const { baseURL, requests } = await fakeServer(t, {
+    role: "assistant", content: null,
+    tool_calls: [call("w", "write_file", { name: "answer.txt", text: "第一行\n第二行\u202e" })],
+  })
+  const cwd = workspace(t)
+  const cli = (model: string, ...args: string[]) => promisify(execFile)(process.execPath, [
+    join(import.meta.dirname, "run.ts"), ...args,
+  ], { cwd, env: { SPARROW_BASE_URL: baseURL, SPARROW_MODEL: model } })
+  const { stdout } = await cli("original", "--ask", "--live")
+  const id = stdout.match(/^Run: (\w+)$/m)![1]
+  assert.doesNotMatch(stdout, /\u202e/)
+  assert.ok(stdout.includes('Pending write #2: {"name":"answer.txt","text":"第一行\\n第二行\\u202e"}'))
+  await assert.rejects(cli("other", "--approve", id, "2"), /Model or endpoint changed/)
+  assert.match((await cli("original", "--resume", id)).stdout, /Pending write #2/)
+  assert.equal(requests.length, 1)
+  assert.match((await cli("original", "--reject", id, "2")).stdout, /Write rejected/)
+  assert.equal(requests.length, 2)
+  const result = requests[1].messages.at(-1)
+  assert.ok(result?.role === "tool" && result.tool_call_id === "w")
+  assert.match(result.content, /^Error: REJECTED/)
+  assert.equal(existsSync(join(cwd, ".sparrow", "v0.7", id, "answer.txt")), false)
+})
+
+test("拒绝后一次写入，不能掩盖先前已写入的文件丢失", async t => {
+  const { baseURL } = await fakeServer(t, {
+    role: "assistant", content: null,
+    tool_calls: ["first", "again"].map(id => call(id, "write_file", { name: "answer.txt", text: id })),
+  })
+  const cwd = workspace(t)
+  const cli = (...args: string[]) => promisify(execFile)(process.execPath, [join(import.meta.dirname, "run.ts"), ...args],
+    { cwd, env: { SPARROW_BASE_URL: baseURL, SPARROW_MODEL: "test" } })
+  const { stdout } = await cli("--ask", "--live")
+  const id = stdout.match(/^Run: (\w+)$/m)![1]
+  assert.match((await cli("--approve", id, "2")).stdout, /Pending write #3/)
+  const answer = join(cwd, ".sparrow", "v0.7", id, "answer.txt")
+  assert.equal(readFileSync(answer, "utf8"), "first")
+  rmSync(answer)
+  await assert.rejects(cli("--reject", id, "3"), /Copy failed/)
+  await assert.rejects(cli("--resume", id), /Copy failed/)
+})
+
 test("拒绝路径穿越、符号链接和覆盖写入", t => {
   const dir = workspace(t)
   const target = join(dir, "note.txt")

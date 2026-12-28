@@ -1,4 +1,5 @@
 import type { Model, Reply } from "./agent.ts"
+import { rejectedWrite } from "./guard.ts"
 import { languageHints } from "./memory.ts"
 
 function request(id: string, name: string, args: object): Reply {
@@ -13,6 +14,9 @@ function request(id: string, name: string, args: object): Reply {
 export const demoModel: Model = async messages => {
   const last = messages.at(-1)!
   if (last.role === "user") return request("read", "read_file", { name: "note.txt" })
+  if (last.role === "tool" && last.tool_call_id === "write" && last.content === rejectedWrite) {
+    return { role: "assistant", content: "已拒绝写入，未复制文件。" }
+  }
   if (last.role !== "tool" || last.content.startsWith("Error:")) throw new Error("Demo tool failed")
   if (last.tool_call_id === "read") {
     return request("write", "write_file", { name: "answer.txt", text: last.content })

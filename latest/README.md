@@ -1,79 +1,99 @@
-# v0.6 · It runs in isolation
+# v0.7 · It asks first
 
-**运行时批准了读 `note.txt`。如果工具里有个 bug，实际打开的是 `other.txt`，谁能发现？**
+**模型可以写 `answer.txt`。我能先看它准备写的内容，再决定是否执行吗？**
 
-v0.5 在主进程里检查请求，接着直接调用 `execute()`。检查通过后，工具代码和保存任务的代码拥有相同的进程权限。v0.6 让每次工具调用单独启动一个 Node.js 子进程。主进程决定这一次允许访问哪些文件，子进程真正打开文件时，Node 再检查一次路径。
+v0.6 检查完可写名单就把请求交给沙箱。v0.7 加了一个可选步骤。带上 `--ask`，Sparrow 会在写入前保存请求，打印文件名和正文，然后退出。你可以关掉终端，稍后回来决定。
 
-## 先跑一次
+## 先做一个实验
 
-在这个目录里用 Node.js 24 运行。演示离线完成，无需安装依赖或配置密钥。
+在本目录用 Node.js 24 运行。默认离线，无需安装依赖或配置密钥。
 
 ```sh
-node run.ts --sandbox
+node run.ts --ask
 ```
+
+每次都会生成新的任务 ID 和短码。下面截取了一次运行中的关键信息。
 
 ```text
-read_file(note.txt) → hello
-read_file(other.txt) → Error: ERR_ACCESS_DENIED
+Run: 4bb8710f8ee53871
+Resume: node run.ts --resume 4bb8710f8ee53871
+  → read_file
+  ← 3585b339
+  → write_file
+Pending write #4: {"name":"answer.txt","text":"3585b339"}
+Approve: node run.ts --approve 4bb8710f8ee53871 4
+Reject: node run.ts --reject 4bb8710f8ee53871 4
 ```
 
-![两次读取共用相同的授权，只有 note.txt 能读到内容](./sandbox.svg)
+1. 复制**自己终端里** `Resume` 后的命令，在同一个目录执行。预览还是原来那份，`answer.txt` 还没创建。
+2. 核对短码和文件名，执行 `Approve` 后的命令。沙箱写入文件，主进程独立核对内容，成功会显示 `✓ note.txt = answer.txt`。
+3. 再跑一次 `node run.ts --ask`，这次选 `Reject`。模型收到拒绝结果，离线演示就此结束，目录里不会有 `answer.txt` 或写入凭证。
 
-两个文件都存在。演示故意固定授权，只改第二次请求的文件名，模拟工具拿错了路径。程序会检查两次结果，最后清理临时目录。
+![四条消息后暂停。恢复只重看预览，批准或拒绝才产生第五条工具结果](./approval.svg)
 
-`--sandbox` 只是这个对照实验。平时直接运行 `node run.ts`，文件工具也都经过沙箱。正常任务的每次调用会重新申请授权，合法的 `other.txt` 可以在下一次单独获准读取。
+## 必读 · 为什么不能把“等待审批”当成工具结果？
 
-## 必读 · 跟着一次读取走
+### 1. 先看主循环的三行变化 · [agent.ts L52–67](./agent.ts#L52-L67)
 
-### 1. 谁决定能做什么？[guard.ts L78–96](./guard.ts#L78-L96)
-
-```diff
-- return execute(dir, call, messages.length)
-+ return sandbox(dir, call, messages.length, { name, write })
+```ts
+const content = guardedCall(session, call)
+if (content === undefined) return
+// 有确定结果后，才会走到 session.append(result)
 ```
 
-`call` 是模型提出的请求。最后的 `{ name, write }` 是主进程核对文件名、工具类型和任务规则后批准的权限。比如 `{ name: "note.txt", write: false }` 只准读这个文件。模型就算在参数里多传一个 `write: true`，也改变不了主进程的决定。
+还记得 v0.2 的 `slice(completed)` 吗？它靠已保存的工具结果数，决定重启后跳过几次调用。
 
-### 2. 谁在打开文件时检查权限？[sandbox.ts L14–36](./sandbox.ts#L14-L36)
+这次数据库里有 4 条消息，最后一条是模型要求写入，数组下标是 3。所以 `completed = 4 - 3 - 1 = 0`，恢复时还得处理这次写入。如果把“等待中”也塞进消息数组，结果数就变成 1，恢复时会直接跳过这次写入。
 
-只切换工作目录，工具仍有机会打开别处的文件。这里启动 Node 时加上 `--permission` 和逐个文件的 `--allow-fs-read`。除了加载工具代码，读任务数据只需授权 `note.txt` 的绝对路径。不给整个目录授权，也不把父进程的环境变量传进去。
+### 2. 允许写，为什么还要问？· [guard.ts L85–97](./guard.ts#L85-L97)
 
-主进程通过标准输入把一条 JSON 请求交给子进程。文件正文不会拼进启动命令。主进程同步等待结果，代码简单，代价是每次都要启动 Node，等待期间不能处理其他调用。
+任务启动时就定好了可写名单和是否需要审批，见 [run.ts L98–105](./run.ts#L98-L105)。这次复制只允许新建 `answer.txt`。
 
-### 3. 子进程做什么？[worker.ts L4–7](./worker.ts#L4-L7)
+| 模型想做什么 | 运行时怎么处理 |
+| --- | --- |
+| 写 `extra.txt` | 超出名单，直接返回 `DENIED`，不打扰你 |
+| 写 `answer.txt`，请求超过 64 KiB | 直接返回输入过大，不打扰你 |
+| 写 `answer.txt`，还没决定 | 保存请求，暂停，暂不扣工具调用次数 |
+| 拒绝这次写入 | 把 `REJECTED` 作为一个工具结果交给模型，占一次预算 |
+| 批准这次写入 | 交给 v0.6 的沙箱执行。原有的禁止覆盖规则仍然有效 |
 
-`readFileSync(0, "utf8")` 里的 `0` 指标准输入。子进程读出请求，执行原来的文件工具，把结果原样写到标准输出，然后退出。这里不用 `console.log`，它会给文件内容多加一个换行。
+### 3. 进程都退出了，决定存在哪？· [approvals.ts L10–23](./approvals.ts#L10-L23)
 
-## 选读 · 写完文件就卡住了怎么办？
+每个任务有自己的 SQLite 文件。新增的 `approvals` 表可以想成一个保存在磁盘上的 JS Map。这个例子里第一次等待时，它的内容大致如下。
 
-假设写入前已有 4 条消息。子进程先把短码写到 `.write-4`，再为同一份文件创建第二个名字 `answer.txt`。这叫硬链接，所以这次要给两个路径读写权限。[tools.ts L33–50](./tools.ts#L33-L50)
+```ts
+// 4 是执行前的消息数。为便于阅读，这里把完整工具请求简写成文件名和内容。
+new Map([[4, {
+  request: { name: "answer.txt", text: "3585b339" },
+  decision: null
+}]])
+```
 
-1. 子进程已经写完，迟迟不退出。主进程等到 3 秒就终止它，抛出异常。[sandbox.ts L33–41](./sandbox.ts#L33-L41)
-2. 这次调用还没走到 `session.append(result)`，SQLite 里仍然只有 4 条消息。恢复时这条请求还在待办列表里。[agent.ts L50–64](./agent.ts#L50-L64)
-3. `--resume` 再次算出 `.write-4`。工具确认两个名字指向同一个文件，内容也符合预期，于是直接补回成功结果。[超时恢复测试 L96–127](./crash.test.ts#L96-L127)
+`null` 表示人还没决定。`--approve` 或 `--reject` 只修改这一行的 `decision`。恢复时会比对完整请求，文件名相同、内容变了也不会沿用原来的批准。模型只会收到执行结果或拒绝结果。
 
-权限拒绝或文件太大时，工具能给出确定的错误结果，模型可以继续处理。超时或进程崩溃时，主进程无法确定文件是否已经写完，所以保留这条请求供恢复。
+## 选读 · 一次批准到底能用几次？
 
-## 这个沙箱能保护什么？
+- **同一批有两次写入。** 第一笔有结果后，消息数从 4 变成 5。旧命令中的 4 就失效了。SQL 里的 `decision IS NULL` 还会阻止重复决定。[更新条件 L32–38](./approvals.ts#L32-L38) · [批量与复用 ID 测试 L40–80](./guard.test.ts#L40-L80)
+- **批准后，文件写完但结果还没保存。** 用 `--resume` 恢复，位置仍是 4。原决定仍然有效，工具会核对 `.write-4` 和 `answer.txt`，确认是上次写的同一份文件就补回结果。无需再次批准。[进程强制退出测试 L18–53](./crash.test.ts#L18-L53)
+- **拒绝后，模型又提了一次请求。** 拒绝只针对当时那一笔。新请求必须重新审批，仍然受任务的轮数和工具预算限制。[拒绝路径 L63–74](./ask.test.ts#L63-L74)
 
-- **只运行仓库自带的文件工具。** [Node.js 权限模型](https://nodejs.org/download/release/latest-v24.x/docs/api/permissions.html) 用于限制可信代码误操作。本版没有隔离网络、系统用户或内存，不能用来执行不可信脚本。请使用可信的本地目录，避免其他进程同时替换文件。
-- **单次请求和结果各限 64 KiB。** 输入包含 JSON 外壳。读取时同时检查磁盘大小和解码后的字节数，超限就返回错误，避免把半个文件当作完整结果。[边界测试 L80–95](./sandbox.test.ts#L80-L95)
-- **主进程负责模型和历史。** 任务与偏好以明文保存在启动目录下的 `.sparrow/v0.6/`，与旧版分开。文件写入恢复需要支持硬链接的文件系统。
+## 运行范围
 
-## 接着跑之前的实验
+直接运行 `node run.ts` 仍然自动复制。程序接入时，在 `openRun` 中设置 `askBeforeWrite: true` 和可写名单。遍历完 `run()` 后，调用 `session.approvals.pending()` 区分等待和结束。等待时关闭会话，稍后重新打开，调用 `session.approvals.decide(position, "approve")` 或 `"reject"`，再运行原任务。可以参考 [CLI 展示预览的代码](./run.ts#L141-L149)。
+
+`node run.ts --ask --live` 用真实模型做同一个复制实验。设置 `SPARROW_BASE_URL`、`SPARROW_MODEL` 和服务需要的 `SPARROW_API_KEY`。恢复时要用相同的服务和模型。请确认服务可信，它会收到任务、偏好提示和选入上下文的工具结果。普通 `--live "自定义任务"` 仍然默认只读。
+
+审批记录和消息明文存放在启动目录的 `.sparrow/v0.7/<runId>/state.sqlite`，与旧版分开。这个本地实验信任能操作该目录的人，没有多用户身份校验。沙箱只运行仓库自带的工具，写入恢复需要支持硬链接的文件系统。
 
 ```sh
-node run.ts                  # 复制随机短码，核对两个文件
-node run.ts --pause          # 读完暂停，复制终端打印的 Resume 命令继续
-node run.ts --loop           # 观察越权写入和重复读取怎样被拦截
+node run.ts --pause          # 读取后暂停，恢复时自动复制
+node run.ts --loop           # 权限和重复读取
 node run.ts --remember zh    # 后续新任务使用中文，也可以用 en
 node run.ts --memory         # 查看偏好
 node run.ts --forget         # 清除偏好
-node run.ts --compact        # 用工作记忆拼接四段短码
-node run.ts --compact --pause
-npm test                     # 运行离线测试
+node run.ts --compact        # 拼接四段短码，可追加 --pause
+node run.ts --sandbox        # 验证子进程的文件授权
+npm test                     # 运行本版离线测试
 ```
 
-`--live` 使用同一套工具限制。接入支持工具调用的 Chat Completions 服务时，设置 `SPARROW_BASE_URL`、`SPARROW_MODEL` 和服务需要的 `SPARROW_API_KEY`。自定义任务默认只读。请确认服务可信，它会收到任务、语言提示和选入上下文的工具结果。
-
-[回看权限判断](./guard.svg) · [跨任务偏好](./memory.svg) · [工作记忆](./context.svg) · [返回 Sparrow](../README.md)
+[权限判断](./guard.svg) · [跨任务偏好](./memory.svg) · [工作记忆](./context.svg) · [工具沙箱](./sandbox.svg) · [返回 Sparrow](../README.md)

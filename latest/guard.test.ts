@@ -6,7 +6,7 @@ import { test, type TestContext } from "node:test"
 import { run, type Call, type Message, type Reply } from "./agent.ts"
 import { openRun } from "./session.ts"
 
-function workspace(t: TestContext, options: { writable?: string[]; maxCalls?: number } = {}) {
+function workspace(t: TestContext, options: { writable?: string[]; maxCalls?: number; askBeforeWrite?: boolean } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "sparrow-guard-"))
   let session = openRun(dir, { task: "测试工具权限和预算", ...options })
   t.after(() => {
@@ -36,6 +36,60 @@ function toolResult(message: Message | undefined, id: string, content: RegExp) {
 }
 
 const finished: Reply = { role: "assistant", content: "完成" }
+
+test("同一批里先拒绝越权请求，剩下两次写入分别审批，等待不消耗预算", async t => {
+  const { dir, session, reopen } = workspace(t, {
+    askBeforeWrite: true, writable: ["a.txt", "b.txt"], maxCalls: 3,
+  })
+  const reply = batch(call("x", "blocked.txt"), call("a", "a.txt"), call("b", "b.txt"))
+  const first = await Array.fromAsync(run(session, async () => reply))
+  toolResult(first[1], "x", /^Error: DENIED/)
+  assert.equal(session.approvals.pending()?.position, 3)
+  assert.throws(() => session.approvals.decide(4, "approve"), /No pending/)
+  session.approvals.decide(3, "approve")
+  assert.throws(() => session.approvals.decide(3, "reject"), /No pending/)
+
+  const next = reopen()
+  const second = await Array.fromAsync(run(next, async () => assert.fail("一批还没执行完")))
+  assert.equal(second.length, 1)
+  toolResult(second[0], "a", /^Created/)
+  assert.equal(readFileSync(join(dir, "a.txt"), "utf8"), "a")
+  assert.equal(next.approvals.pending()?.position, 4)
+  assert.throws(() => next.approvals.decide(3, "approve"), /No pending/)
+  next.approvals.decide(4, "reject")
+  const end = await Array.fromAsync(run(reopen(), async messages => {
+    toolResult(messages.at(-1), "b", /^Error: REJECTED/)
+    return finished
+  }))
+  assert.deepEqual(end.at(-1), finished)
+  assert.equal(existsSync(join(dir, "b.txt")), false)
+  assert.equal(existsSync(join(dir, "blocked.txt")), false)
+})
+
+test("下一轮复用调用 ID 仍要重新审批，改变已批准的内容会停止执行", async t => {
+  const { dir, session } = workspace(t, { askBeforeWrite: true, writable: ["a.txt", "b.txt"] })
+  await Array.fromAsync(run(session, async () => batch(call("same", "a.txt"))))
+  session.approvals.decide(2, "approve")
+  const second = call("same", "b.txt")
+  await Array.fromAsync(run(session, async () => batch(second)))
+  assert.equal(session.approvals.pending()?.position, 4)
+  session.approvals.decide(4, "approve")
+  second.function.arguments = JSON.stringify({ name: "b.txt", text: "已替换" })
+  await assert.rejects(Array.fromAsync(run(session, async () => finished)), /Write request changed/)
+  assert.equal(existsSync(join(dir, "b.txt")), false)
+})
+
+test("审批前排除缺少正文和超过子进程输入上限的请求", async t => {
+  const { session } = workspace(t, { askBeforeWrite: true, writable: ["a.txt"] })
+  const missing = call("missing", "a.txt")
+  missing.function.arguments = JSON.stringify({ name: "a.txt" })
+  const large = call("large", "a.txt")
+  large.function.arguments = JSON.stringify({ name: "a.txt", text: "a".repeat(65536) })
+  const trace = await Array.fromAsync(run(session, async messages => messages.length === 1 ? batch(missing, large) : finished))
+  assert.equal(session.approvals.pending(), undefined)
+  toolResult(trace[1], "missing", /text must be a string/)
+  toolResult(trace[2], "large", /input too large/)
+})
 
 test("默认拒绝写入，模型收到原调用 ID 的拒绝结果后还能继续", async t => {
   const { dir, session } = workspace(t)

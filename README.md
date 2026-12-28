@@ -2,19 +2,19 @@
 
 用 TypeScript 从零写一个小而完整的 Agent Runtime。每一版只回答一个问题，保留一个可以独立运行的目录。
 
-从 [v0.1 模型与工具](./v0.1/README.md) 开始，接着读 [v0.2 中断恢复](./v0.2/README.md)、[v0.3 权限与预算](./v0.3/README.md)、[v0.4 跨任务记忆](./v0.4/README.md)、[v0.5 工作记忆](./v0.5/README.md)，或直接试试 [v0.6 工具沙箱](./v0.6/README.md)。各版本使用 Node.js 24，默认离线运行。
+从 [v0.1 模型与工具](./v0.1/README.md) 开始，接着读 [v0.2 中断恢复](./v0.2/README.md)、[v0.3 权限与预算](./v0.3/README.md)、[v0.4 跨任务记忆](./v0.4/README.md)、[v0.5 工作记忆](./v0.5/README.md)、[v0.6 工具沙箱](./v0.6/README.md)，或直接试试 [v0.6 写入审批](./v0.6/README.md)。各版本使用 Node.js 24，默认离线运行。
 
 ## 只看这次改了什么
 
 [latest/](./latest/README.md) 从 v0.3 开始跟随开发，文件路径保持不变。每次发布时，同一份代码还会保存在独立的版本目录里。旧版本可以随时运行。
 
 ```sh
-node latest/run.ts --sandbox        # 运行本版实验
-git diff --no-index -- v0.5 latest  # 只看 v0.5 到当前版本的变化
-git log -p -- latest/guard.ts       # 按提交看核心循环的演变
+node latest/run.ts --ask            # 运行本版实验
+git diff --no-index -- v0.6 latest  # 只看 v0.6 到当前版本的变化
+git log -p -- latest/agent.ts       # 按提交看核心循环的演变
 ```
 
-只看工具调用怎样进入沙箱，运行 `git diff --no-index -- v0.5/guard.ts latest/guard.ts`。直接比较两个目录或文件时，退出码 1 表示找到了差异。
+只看主循环怎么暂停，运行 `git diff --no-index -- v0.6/agent.ts latest/agent.ts`。直接比较两个目录或文件时，退出码 1 表示找到了差异。
 
 ## [v0.1 · It works](./v0.1/README.md)
 
@@ -107,3 +107,17 @@ v0.5 在主进程里直接调用工具。v0.6 每次都启动一个受限的 Nod
 ![两次调用都只获准读 note.txt，第二次请求 other.txt 时 Node 拒绝读取](./v0.6/sandbox.svg)
 
 [跑授权实验](./v0.6/README.md) · [看权限如何传给 Node](./v0.6/sandbox.ts#L14-L36) · [看超时后如何恢复](./v0.6/crash.test.ts#L96-L127)
+
+## [v0.7 · It asks first](./v0.7/README.md)
+
+**模型获准创建 `answer.txt`。我能先看看它打算写什么，再决定要不要写吗？**
+
+```sh
+node v0.7/run.ts --ask
+```
+
+先运行终端里 `Resume` 后的命令，看看待写内容有没有变。再选 `Approve` 或 `Reject`。每次决定只对当前任务里的这一次写入生效。
+
+![第 4 条消息是写入请求，恢复仍在等待，批准或拒绝之后才有第 5 条工具结果](./v0.7/approval.svg)
+
+[跑审批实验](./v0.7/README.md) · [看主循环在哪停下](./v0.7/agent.ts#L52-L67) · [看如何记住人的决定](./v0.7/approvals.ts#L10-L38)

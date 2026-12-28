@@ -53,11 +53,14 @@ async function* loop(session: Session, model: Model) {
       const pending = last.tool_calls.slice(completed)
       checkBudget(session, pending.length)
       for (const call of pending) {
+        const content = guardedCall(session, call)
+        // 等待审批时还没有工具结果。若在这里追加一条“等待中”，恢复时就会把它跳过。
+        if (content === undefined) return
         const result: Message = {
           role: "tool",
           tool_call_id: call.id,
           // 拒绝也算一个结果，沿用原 ID 回填，下一轮模型才有机会换路。
-          content: guardedCall(session, call),
+          content,
         }
         // 先保存结果再通知外层。即使外层收到消息就暂停，恢复时也能跳过这个工具。
         session.append(result)

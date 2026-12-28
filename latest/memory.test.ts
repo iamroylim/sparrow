@@ -67,7 +67,7 @@ test("修改或清除语言偏好后，恢复仍使用暂停时的偏好", t => 
 
 test("首次保存时如果只创建了空库，新任务仍能按默认设置启动", t => {
   const cwd = setup(t)
-  const root = join(cwd, ".sparrow", "v0.6")
+  const root = join(cwd, ".sparrow", "v0.7")
   mkdirSync(root, { recursive: true })
   new DatabaseSync(join(root, "memory.sqlite")).close()
   assert.match(memory(cwd, "--memory"), /unset/)
@@ -81,7 +81,7 @@ test("偏好值损坏时不启动新任务，旧任务仍能恢复", t => {
   const cwd = setup(t)
   memory(cwd, "--remember", "zh")
   const id = cli(cwd, "--pause").match(/^Run: (\S+)$/m)![1]
-  const root = join(cwd, ".sparrow", "v0.6")
+  const root = join(cwd, ".sparrow", "v0.7")
   const db = new DatabaseSync(join(root, "memory.sqlite"))
   try {
     db.exec("UPDATE preferences SET value = 'unexpected' WHERE name = 'language'")

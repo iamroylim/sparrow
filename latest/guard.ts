@@ -2,7 +2,7 @@ import { lstatSync } from "node:fs"
 import { join } from "node:path"
 import type { Call } from "./agent.ts"
 import type { Session } from "./session.ts"
-import { sandbox } from "./sandbox.ts"
+import { sandbox, toolInput } from "./sandbox.ts"
 import { validName } from "./tools.ts"
 
 // 一轮模型回复可以要求执行很多工具。先算整批能否执行，避免预算只够写第一个文件。
@@ -75,7 +75,9 @@ function checkRead({ dir, messages }: Session, target: string) {
   return blockReason(fileKey(dir, target))
 }
 
-export function guardedCall(session: Session, call: Call): string {
+export const rejectedWrite = "Error: REJECTED. User declined this write."
+
+export function guardedCall(session: Session, call: Call): string | undefined {
   const { dir, messages, settings } = session
   const name = filename(call)
   if (!name) return "Error: invalid file name"
@@ -84,6 +86,14 @@ export function guardedCall(session: Session, call: Call): string {
     // 允许写哪些文件由启动任务的人决定。模型自己传入的参数不能扩大权限。
     if (!Array.isArray(settings.writable) || !settings.writable.includes(name)) {
       return "Error: DENIED. This file is not writable."
+    }
+    // 先过可写名单，再问人。即使人同意，也只能在原来的沙箱里写这一个文件。
+    if (settings.askBeforeWrite) {
+      if (typeof JSON.parse(call.function.arguments).text !== "string") return "Error: text must be a string"
+      if (!toolInput(call, messages.length)) return "Error: tool input too large"
+      const decision = session.approvals.check(call)
+      if (decision === undefined) return
+      if (decision !== "approve") return rejectedWrite
     }
   } else if (call.function.name === "read_file") {
     const reason = checkRead(session, name)

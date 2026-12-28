@@ -42,10 +42,16 @@ function sandboxDemo() {
   }
 }
 
+// 审批时让模型文本保持在一行。显式展示换行和文字方向控制符，避免它们改变预览。
+function oneLine(value: unknown) {
+  return JSON.stringify(value).replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu,
+    char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"))
+}
+
 async function main() {
   const [mode, ...args] = process.argv.slice(2)
   if (mode === "--sandbox" && !args.length) return sandboxDemo()
-  const root = join(process.cwd(), ".sparrow", "v0.6")
+  const root = join(process.cwd(), ".sparrow", "v0.7")
   // 只有用户在命令行明确要求时才能改偏好。管理偏好本身不创建任务，也不调用模型。
   if (mode === "--remember") {
     const [language] = args
@@ -60,16 +66,20 @@ async function main() {
     console.log("Language:", language ?? "unset")
     return
   }
-  const resume = mode === "--resume"
+  const decision = mode === "--approve" ? "approve" : mode === "--reject" ? "reject" : undefined
+  const resume = mode === "--resume" || !!decision
+  const ask = mode === "--ask"
   const compact = mode === "--compact"
   const valid = !mode || mode === "--live" || ((mode === "--pause" || mode === "--loop") && !args.length) ||
+    (ask && (!args.length || (args.length === 1 && args[0] === "--live"))) ||
     (compact && (!args.length || (args.length === 1 && args[0] === "--pause"))) ||
-    (resume && args.length === 1 && /^[a-f0-9]{16}$/.test(args[0]))
-  if (!valid) throw new Error('Usage: node run.ts [--sandbox | --pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
+    (resume && /^[a-f0-9]{16}$/.test(args[0]) &&
+      (decision ? args.length === 2 && /^[1-9]\d*$/.test(args[1]) : args.length === 1))
+  if (!valid) throw new Error('Usage: node run.ts [--ask [--live] | --approve <runId> <position> | --reject <runId> <position> | --sandbox | --pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
 
   const id = resume ? args[0] : randomBytes(8).toString("hex")
   const dir = join(root, id)
-  const live = mode === "--live" ? liveModel() : undefined
+  const live = mode === "--live" || (ask && args[0] === "--live") ? liveModel() : undefined
   const task = mode === "--live" ? args.join(" ").trim() : ""
   // 只在新任务开始前读一次。偏好读取失败时，不会留下半个任务目录。
   const language = resume ? undefined : languagePreference(root)
@@ -88,13 +98,14 @@ async function main() {
   // 新任务把当前偏好和原始短码一起存进自己的配置。恢复时只给目录，沿用当时的配置。
   const session = openRun(dir, resume ? undefined : {
     task: task || (compact ? compactTask : copyTask), modelKey: live?.key, expected: task ? undefined : code,
-    language,
+    language, askBeforeWrite: ask,
     demo: compact ? "compact" : mode === "--loop" ? "loop" : "copy",
     // 默认任务只需要新建 answer.txt。自定义任务默认只读。
     writable: task ? [] : ["answer.txt"],
   })
   try {
     const { settings, messages } = session
+    const show = (text: string | null) => settings.askBeforeWrite && settings.modelKey ? oneLine(text) : text
     console.log(`Run: ${id}\nWorkspace: ${dir}\nTask: ${messages[0].content}`)
     const entry = relative(process.cwd(), process.argv[1])
     const script = /^[\w./][\w./-]*$/.test(entry) ? entry : `-- '${entry.replaceAll("'", "'\\''")}'`
@@ -102,28 +113,47 @@ async function main() {
 
     // 如果已有最终回复，直接显示它。下方仍会检查文件，防止把模型说的「成功」当成验收结果。
     const last = messages.at(-1)!
-    if (last.role === "assistant" && !last.tool_calls?.length) {
-      console.log("Agent (saved):", last.content)
+    if (!decision && last.role === "assistant" && !last.tool_calls?.length) {
+      console.log("Agent (saved):", show(last.content))
     } else {
       const target = settings.modelKey ? live ?? liveModel() : undefined
       if (target?.key !== settings.modelKey) throw new Error("Model or endpoint changed")
+      // 服务配置错误时保留待审批状态，不能让失败的命令留下一个生效的批准。
+      if (decision) session.approvals.decide(Number(args[1]), decision)
       const model = target?.model ?? demos[settings.demo ?? "copy"]
       for await (const message of run(session, model)) {
         if (message.role === "tool") {
-          console.log("  ←", message.content)
+          console.log("  ←", show(message.content))
           // 收到工具结果时它已经入库。这里退出会关闭连接，下一次启动从保存的位置继续。
           if (mode === "--pause" || (compact && args[0] === "--pause" && message.tool_call_id === parts.at(-1))) {
             console.log(compact ? "Paused after reading all four parts." : "Paused after the first tool result.")
             return
           }
         } else if (message.tool_calls?.length) {
-          for (const { function: fn } of message.tool_calls) console.log("  →", fn.name, fn.arguments)
-        } else console.log("Agent:", message.content)
+          for (const { function: fn } of message.tool_calls) {
+            if (settings.askBeforeWrite) console.log("  →", show(fn.name))
+            else console.log("  →", fn.name, fn.arguments)
+          }
+        } else console.log("Agent:", show(message.content))
       }
+    }
+
+    const pending = session.approvals.pending()
+    if (pending) {
+      // 用与工具相同的 JSON 解析结果展示内容，换行等控制字符保持转义。
+      const { name, text } = JSON.parse(pending.call.function.arguments)
+      console.log(`Pending write #${pending.position}: ${oneLine({ name, text })}`)
+      console.log(`Approve: node ${script} --approve ${id} ${pending.position}`)
+      console.log(`Reject: node ${script} --reject ${id} ${pending.position}`)
+      return
     }
 
     if (settings.expected) {
       const answer = join(dir, "answer.txt")
+      if (settings.askBeforeWrite && !existsSync(answer) && session.approvals.allRejected()) {
+        console.log("Write rejected. No answer.txt created.")
+        return
+      }
       if (!existsSync(answer) || readFileSync(answer, "utf8") !== settings.expected) {
         throw new Error("Copy failed: answer.txt is missing or differs from the original code")
       }

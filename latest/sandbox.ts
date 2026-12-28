@@ -6,11 +6,17 @@ import { maxBytes, validName } from "./tools.ts"
 
 type Grant = { name: string; write: boolean }
 
+// 审批前和执行前用同一个限制，连同请求外层的 JSON 一起计入字节数。
+export function toolInput(call: Call, position: number) {
+  const input = JSON.stringify({ call, position })
+  if (Buffer.byteLength(input) <= maxBytes) return input
+}
+
 export function sandbox(dir: string, call: Call, position: number, grant: Grant): string {
   // 授权来自运行时。不能直接把模型传来的参数拼进 Node 的启动选项。
   if (!validName(grant.name) || !Number.isSafeInteger(position) || position < 0) return "Error: invalid grant"
-  const input = JSON.stringify({ call, position })
-  if (Buffer.byteLength(input) > maxBytes) return "Error: tool input too large"
+  const input = toolInput(call, position)
+  if (!input) return "Error: tool input too large"
   const cwd = realpathSync(dir)
   const target = join(cwd, grant.name)
   // 写入要核对目标和凭证是否指向同一文件，所以两个文件都需要读写权限。

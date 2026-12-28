@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import type { Message } from "./agent.ts"
+import { approvals } from "./approvals.ts"
 import type { Language } from "./memory.ts"
 
 type Settings = {
@@ -9,15 +10,17 @@ type Settings = {
   maxTurns?: number
   maxCalls?: number
   writable?: string[]
+  askBeforeWrite?: boolean
   demo?: "copy" | "loop" | "compact"
   modelKey?: string
   expected?: string
 }
 export type Session = ReturnType<typeof openRun>
 
-// 一个任务用一个 state.sqlite 文件。可以把里面的两张表想成两份能跨进程保留的 JS 数据：
+// 一个任务用一个 state.sqlite 文件。三张表保存三份能跨进程保留的 JS 数据：
 //   config   → 一个 Settings 对象，整张表只存一行，例如 { expected: "ffecdd96" }
 //   messages → 一个 Message[] 数组，一条消息占一行，按 seq 排列
+//   approvals → 一个 Map，按工具调用前的消息数，保存待写内容和人的决定
 export function openRun(dir: string, initial?: Settings & { task: string }) {
   const path = join(dir, "state.sqlite")
   // new DatabaseSync 遇到不存在的文件会新建空库。恢复时先检查，避免把输错的 ID 当成新任务。
@@ -39,6 +42,7 @@ export function openRun(dir: string, initial?: Settings & { task: string }) {
       // CREATE TABLE 定义列。data TEXT 存 JSON 字符串，seq INTEGER PRIMARY KEY 是唯一行号。
       // 消息只追加、不删除，插入时省略 seq，SQLite 就会依次分配 1、2、3……
       db.exec("CREATE TABLE config (data TEXT); CREATE TABLE messages (seq INTEGER PRIMARY KEY, data TEXT)")
+      db.exec("CREATE TABLE approvals (position INTEGER PRIMARY KEY, request TEXT NOT NULL, decision TEXT)")
 
       // INSERT INTO 每次新增一行。prepare 准备 SQL，? 留给参数，run(value) 绑定值并执行。
       // 用户输入即使含有引号，也会作为数据保存，不会改变 SQL 的含义。
@@ -61,7 +65,7 @@ export function openRun(dir: string, initial?: Settings & { task: string }) {
     const insert = db.prepare("INSERT INTO messages (data) VALUES (?)")
 
     return {
-      dir, settings, messages, running: false,
+      dir, settings, messages, approvals: approvals(db, messages), running: false,
       append(message: Message) {
         // 初始化事务已经结束，每次 INSERT 都单独提交。先写数据库，成功后才更新内存。
         // 即使进程在这两行之间退出，重启时也能从数据库读回这条消息。

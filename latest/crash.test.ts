@@ -15,7 +15,7 @@ function workspace(t: TestContext) {
   return dir
 }
 
-test("写入后、记录结果前收到 SIGKILL，恢复能认出本次写入", async t => {
+for (const ask of [false, true]) test(`${ask ? "批准" : "直接"}写入后、记录结果前收到 SIGKILL，恢复能认出本次写入`, async t => {
   const dir = workspace(t)
   writeFileSync(join(dir, "note.txt"), "sparrow")
   // 在子进程里拦住 append。写文件工具已返回，SQLite 里还缺这次调用的结果。
@@ -24,7 +24,11 @@ test("写入后、记录结果前收到 SIGKILL，恢复能认出本次写入", 
     import { run } from "./agent.ts"
     import { demoModel } from "./demo.ts"
     import { openRun } from "./session.ts"
-    const session = openRun(process.env.DIR, { task: "copy", writable: ["answer.txt"] })
+    const session = openRun(process.env.DIR, { task: "copy", writable: ["answer.txt"], askBeforeWrite: ${ask} })
+    if (session.settings.askBeforeWrite) {
+      await Array.fromAsync(run(session, demoModel))
+      session.approvals.decide(4, "approve")
+    }
     const append = session.append
     session.append = message => {
       if (message.tool_call_id === "write") process.kill(process.pid, "SIGKILL")
@@ -105,7 +109,7 @@ test("工具写完却迟迟不退出，超时后恢复仍能认出原文件", t 
     cwd, encoding: "utf8", env: { SPARROW_PARENT_MARKER: "parent" }, stdio: "pipe", timeout: 10000,
   })
   const id = cli("--pause").match(/^Run: (\w+)$/m)![1]
-  const dir = join(cwd, ".sparrow", "v0.6", id)
+  const dir = join(cwd, ".sparrow", "v0.7", id)
   const worker = join(cwd, "worker.ts")
   const original = readFileSync(worker, "utf8")
   writeFileSync(worker, original + `

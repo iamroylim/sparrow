@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="488" viewBox="0 0 900 488" role="img" aria-labelledby="title desc">
+  <title id="title">Sparrow v0.7 · 为什么等在第 4 条消息？</title>
+  <desc id="desc">已经保存用户任务、读取请求、读取结果和写入请求共 4 条消息。普通恢复停在原地。批准后沙箱写文件，拒绝则不执行写入。确定结果之后才会追加第 5 条消息。</desc>
+  <defs>
+    <style>
+      text { font: 18px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #1d3934 }
+      .title { font-weight: 650; font-size: 21px }
+      .small { fill: #536c65; font-size: 16px }
+      .code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 18px; font-weight: 600 }
+      .green { fill: #14614b }
+      .red { fill: #a23b27 }
+      .blue { fill: #315b93 }
+      .center { text-anchor: middle }
+    </style>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7Z" fill="#63847c"/>
+    </marker>
+  </defs>
+  <rect width="900" height="488" rx="18" fill="#f8f8f3"/>
+  <g transform="translate(30 17)">
+    <path fill="#975b33" d="M0 12 15 15 24 3 34 1 41 9 38 21 26 30 13 26Z"/>
+    <path fill="#edb264" d="m39 9 10 4-10 3z"/>
+    <path fill="#f7dbad" d="M21 17 39 13 38 21 26 30 13 26Z"/>
+    <path fill="#50382c" d="m0 12 16 3 12 2-15 9z"/>
+    <circle cx="34" cy="9" r="2.3" fill="#232e2b"/>
+  </g>
+  <text x="93" y="41" class="title">Sparrow  /  v0.7</text>
+  <text x="868" y="40" text-anchor="end" class="small">It asks first　·　为什么再次恢复，文件还是没写进去？</text>
+  <path d="M30 65H870" stroke="#d1dbd4"/>
+  <text x="30" y="103" class="title">已保存 4 条消息</text>
+  <text x="870" y="102" text-anchor="end" class="small">模型提出写入请求时，文件还没创建</text>
+  <g fill="#fff" stroke="#cedbd5">
+    <rect x="30" y="122" width="186" height="80" rx="12"/>
+    <rect x="248" y="122" width="186" height="80" rx="12"/>
+    <rect x="466" y="122" width="186" height="80" rx="12"/>
+    <rect x="684" y="122" width="186" height="80" rx="12" fill="#fff2d6" stroke="#dfbf79"/>
+  </g>
+  <g fill="none" stroke="#63847c" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M222 162H241"/>
+    <path d="M440 162H459"/>
+    <path d="M658 162H677"/>
+    <path d="M777 202V226"/>
+  </g>
+  <g class="center">
+    <text x="123" y="151" class="small">1　用户交代任务</text>
+    <text x="123" y="182">复制短码</text>
+    <text x="341" y="151" class="small">2　模型请求读</text>
+    <text x="341" y="182" class="code">note.txt</text>
+    <text x="559" y="151" class="small">3　工具返回短码</text>
+    <text x="559" y="182" class="code">3585b339</text>
+    <text x="777" y="151" class="small">4　模型请求写</text>
+    <text x="777" y="182" class="code">answer.txt</text>
+  </g>
+  <rect x="30" y="234" width="840" height="60" rx="12" fill="#fff2d6" stroke="#dfbf79"/>
+  <text x="52" y="271" class="title" style="fill:#87500f">等待审批 #4</text>
+  <text x="450" y="271" class="center code">answer.txt  ←  3585b339</text>
+  <text x="848" y="270" class="small" text-anchor="end">进程退出，等你决定</text>
+  <g fill="none" stroke="#63847c" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M162 294V321"/>
+    <path d="M450 294V321"/>
+    <path d="M738 294V321"/>
+  </g>
+  <rect x="30" y="328" width="264" height="132" rx="12" fill="#e8effa" stroke="#c1d2ec"/>
+  <rect x="318" y="328" width="264" height="132" rx="12" fill="#e0f2e9" stroke="#b5ddca"/>
+  <rect x="606" y="328" width="264" height="132" rx="12" fill="#ffede6" stroke="#efccbf"/>
+  <g class="center">
+    <text x="162" y="364" class="code blue">--resume</text>
+    <text x="162" y="401">再次展示待写内容</text>
+    <text x="162" y="435" class="small">还是 4 条，继续等</text>
+    <text x="450" y="364" class="code green">--approve</text>
+    <text x="450" y="401">沙箱执行写入</text>
+    <text x="450" y="435" class="small">第 5 条记录执行结果</text>
+    <text x="738" y="364" class="code red">--reject</text>
+    <text x="738" y="401">跳过这次写入</text>
+    <text x="738" y="435" class="small">第 5 条记录人的拒绝</text>
+  </g>
+</svg>
