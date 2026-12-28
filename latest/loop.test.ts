@@ -84,7 +84,7 @@ test("文件从不存在变为已创建，之前两次读失败不应挡住新�
     ["Error: ENOENT", "Error: ENOENT", "Created new.txt", "new"])
 })
 
-test("模型只看到用户任务和最近三轮，完整历史仍参与预算和停滞判断", async t => {
+test("最近三轮已有的读取不重复带回，完整历史仍参与预算和停滞判断", async t => {
   const session = openRun(setup(t), { task: "read", maxCalls: 6 })
   t.after(() => session.close())
   const replies = [reads("a"), reads("b"), reads("a", "b"), reads("a"), reads("b", "c")]
@@ -99,6 +99,60 @@ test("模型只看到用户任务和最近三轮，完整历史仍参与预算�
   ])
   assert.match(views[4].at(-1)!.content!, /^Error: NO_PROGRESS/)
   assert.equal(session.messages.filter(m => m.role === "tool").length, 5)
+})
+
+test("从旧的一批调用里提取短读取，不带回长文本、错误和无关内容", async t => {
+  const dir = setup(t)
+  writeFileSync(join(dir, "a.txt"), "甲".repeat(180)) // 180 个字，UTF-8 已有 540 字节。
+  const session = openRun(dir, { task: "read" })
+  t.after(() => session.close())
+  const batch = { ...reads("a", "b", "missing"), content: "这段解释不必带回" }
+  const turns = [batch, reads("c"), reads("d"), reads("e")]
+  await Array.fromAsync(run(session, async view => {
+    if (turns.length) return turns.shift()!
+    assert.deepEqual(view.slice(1, 3), [
+      { role: "assistant", content: null, tool_calls: [batch.tool_calls![1]] },
+      { role: "tool", tool_call_id: "read-1", content: "b" },
+    ])
+    assert.deepEqual(view.slice(3), session.messages.slice(5))
+    return done
+  }))
+  assert.equal(session.messages[2].content, "甲".repeat(180))
+  assert.equal(session.messages[4].content, "Error: ENOENT")
+})
+
+test("每轮都叫 read-0，也只带回窗口外最新两组读取，不增加预算消耗", async t => {
+  const dir = setup(t)
+  for (const key of ["d", "e", "f"]) writeFileSync(join(dir, key + ".txt"), key)
+  const session = openRun(dir, { task: "read", maxCalls: 6 })
+  t.after(() => session.close())
+  const names = ["a", "b", "c", "d", "e", "f"]
+  await Array.fromAsync(run(session, async view => {
+    if (names.length) return reads(names.shift()!)
+    assert.deepEqual(view.filter(m => m.role === "tool").map(m => m.content), ["b", "c", "d", "e", "f"])
+    return done
+  }))
+  assert.equal(session.messages.filter(m => m.role === "tool").length, 6)
+})
+
+test("同名文件随后读取失败，恢复时不会把过期的内容带回", async t => {
+  const dir = setup(t)
+  writeFileSync(join(dir, "d.txt"), "d")
+  const session = openRun(dir, { task: "read" })
+  const names = ["a", "a", "b", "c", "d"]
+  for await (const message of run(session, async () => reads(names.shift()!))) {
+    if (message.role !== "tool") continue
+    if (names.length === 4) rmSync(join(dir, "a.txt"))
+    if (!names.length) break
+  }
+  session.close()
+  const resumed = openRun(dir)
+  t.after(() => resumed.close())
+  assert.equal(resumed.messages[4].content, "Error: ENOENT")
+  await Array.fromAsync(run(resumed, async view => {
+    assert.deepEqual(view.filter(m => m.role === "tool").map(m => m.content), ["b", "c", "d"])
+    return done
+  }))
 })
 
 test("--loop 拒绝多余的写和读，最后仍能从已有结果完成复制", t => {

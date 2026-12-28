@@ -1,94 +1,88 @@
-# v0.4 · It remembers
+# v0.5 · It stays focused
 
-**我已经说过喜欢中文回复了。下次启动 Sparrow，还得再说一遍吗？**
+**第 1 轮读到的短码，第 5 轮才用得上。它已经滑出三轮窗口，怎么办？**
 
-v0.3 能接着做上次没做完的任务。v0.4 让一个全新的任务也能用上之前保存的语言偏好。新任务有自己的消息历史，读不到上次的对话和文件。
+v0.4 每次把语言偏好、用户任务和最近三轮消息发给模型。v0.5 在用户任务和最近三轮之间，补上少量早期的文件读取结果。这些结果只来自当前任务，换一个任务就从头开始。
 
 ## 先跑起来
 
-在本目录使用 Node.js 24，无需安装依赖或配置密钥。以下命令都在同一个工作目录执行，每行启动一个新进程。
+在本目录使用 Node.js 24，默认离线，无需安装依赖或配置密钥。
 
 ```sh
-node run.ts --remember zh     # 保存中文偏好
-node run.ts --memory          # Language: zh
-node run.ts                   # Agent: 复制完成！
-node run.ts --remember en     # 把原来的偏好改为英文
-node run.ts                   # Agent: Copy complete!
-node run.ts --forget          # 清除这条偏好
-node run.ts                   # Agent: It works!
+node run.ts --compact
 ```
 
-看终端里的 `Agent` 一行。每次任务仍会生成新短码、读写文件并校验内容。偏好只影响最终回复的语言。离线模型按固定规则回复，存取偏好和组装请求都经过真实的运行时。
+每次运行都会生成一个新的八位短码，分成四个文件。下面这次实际运行读到了 `53`、`a6`、`4b`、`9c`。前四轮每轮读一段，第五轮写入 `answer.txt`。
 
-## 再试一次，任务中途换语言
+![第五轮的请求中，工作记忆带回了第一段 53，最近三轮里有 a6、4b 和 9c](./context.svg)
 
-```sh
-node run.ts --remember zh
-node run.ts --pause           # 任务 A，保留终端打印的 Resume 命令
-node run.ts --remember en
-node run.ts                   # 新任务 B，得到英文回复
-```
+把同一个脚本模型接到 v0.4 的循环上，它会报 `Missing part1 in model context`。四段都在 SQLite 里，只是第一段没发给模型。v0.5 能写出 `53a64b9c`，程序会读回文件和原始短码逐字核对。
 
-现在执行 **任务 A** 打印的 `Resume` 命令。你会看到中文的「复制完成！」。用 `node run.ts --memory` 查看，当前偏好依然是 `en`。
+## 必读 · 看两处变化
 
-![启动时复制一份语言偏好，恢复时读取任务自己的记录](./memory.svg)
+### 1. 模型收到的消息多了什么？
 
-## 必读 · 跟着一条偏好走
-
-### 1. 把语言存在任务目录外
-
-[run.ts L23–37](./run.ts#L23-L37) 处理管理命令。只有明确执行 `--remember zh` 或 `--remember en` 才会保存偏好。给模型的两个文件工具都没有修改偏好的接口。
-
-[memory.ts L19–33](./memory.ts#L19-L33) 把 SQLite 的 `preferences` 表当成一个能跨进程保留的 JS `Map`。这张表仅用到一个键。
-
-| JS 中的操作 | 对应的 SQL | 结果 |
-| --- | --- | --- |
-| `set("language", "zh")` | `INSERT OR REPLACE` | 首次新增，再写就替换 |
-| `get("language")` | `SELECT` | 读到 `zh`、`en` 或 `undefined` |
-| `delete("language")` | `DELETE` | 新任务使用默认回复 |
-
-例如 A 和 B 都从仓库根目录启动，数据就放在这里。实际的任务目录名是随机 ID。
-
-```text
-.sparrow/v0.4/
-├── memory.sqlite       共享偏好，现在是 en
-├── A/state.sqlite      启动 A 时的偏好 zh 和 A 的消息
-└── B/state.sqlite      启动 B 时的偏好 en 和 B 的消息
-```
-
-### 2. 启动时复制，恢复时沿用
-
-[run.ts L47–61](./run.ts#L47-L61) 只在启动新任务时读取共享偏好。
+[agent.ts L78–88](./agent.ts#L78-L88) 中的 `start` 还是最近三轮的起点。关键改动只有下面两行。
 
 ```ts
-const language = resume ? undefined : languagePreference(root)
+const earlier = workingMemory(messages, start)
+const view = [messages[0], ...earlier, ...messages.slice(start)]
 ```
 
-恢复时 `openRun` 的第二个参数也会是 `undefined`。于是它跳过初始化，直接从 A 的 `state.sqlite` 读回原来的 `settings.language`。这里沿用了 v0.2 保存任务配置的逻辑。
-
-### 3. 每次请求都把偏好告诉模型
-
-[agent.ts L77–85](./agent.ts#L77-L85) 沿用 v0.3 的最近三轮窗口。先构造本次请求的消息数组，有语言偏好时再用 `unshift` 在开头加一条固定提示。
+`messages[0]` 是用户给的任务。假设每轮只调用一个工具，四轮后总共有 9 条消息。
 
 ```text
-任务历史     用户任务  [第 1 轮]  [第 2 轮]  [第 3 轮]  [第 4 轮]
-模型请求     语言提示  用户任务   [第 2 轮]  [第 3 轮]  [第 4 轮]
+下标             0      1  2       3  4       5  6       7  8
+完整历史        任务   [读  53]   [读  a6]   [读  4b]   [读  9c]
+                                  ↑ start = 3
+本次请求        任务   [读  53]   [读  a6]   [读  4b]   [读  9c]
+                      工作记忆    └──────── 最近三轮 ────────┘
 ```
 
-提示只出现在发给模型的副本里。即使最早几轮被裁掉，偏好仍然在，也不会每一轮都往历史里追加同一句话。
+有语言偏好时，仍会在最前面加一条 `system` 消息。原始历史不变，预算和重复读取检测仍能看到全部记录。
 
-## 选读 · 可以跳过的细节
+### 2. 为什么不直接改成最近四轮？
 
-- [session.ts L33–53](./session.ts#L33-L53) 把 `language` 和工具权限一起写入任务配置，恢复时用 `JSON.parse` 还原。
-- [demo.ts L20–24](./demo.ts#L20-L24) 离线演示从收到的提示选择回复语言。用 `node run.ts --loop` 可以复跑 [v0.3 的越权与重复读取案例](./guard.svg)。
-- [memory.test.ts L53–66](./memory.test.ts#L53-L66) 验证修改、清除偏好后恢复旧任务。[agent.test.ts L84–105](./agent.test.ts#L84-L105) 检查真正发到本地模拟 HTTP 服务的消息。运行 `npm test` 可执行全部测试。
+这个例子里四轮也能解决问题。区别在于一轮里可能有很多工具调用。假设早期某轮同时读了一个大文件、一段短码和一个不存在的文件。扩大窗口会把三次请求和结果全带回来，工作记忆只挑出短码那一组。
 
-## 使用边界
+[working-memory.ts L9–17](./working-memory.ts#L9-L17) 先把工具请求与结果配对。一轮里模型要求读 A 和 B，历史里就会有 `[模型请求, A 的结果, B 的结果]`。从模型消息的下标 `i` 出发，第二个结果在 `i + 2`。再核对调用 ID，跨轮复用同一个 ID 也能配对。
 
-偏好按 **启动命令时的工作目录** 隔离。从仓库根目录运行 `node latest/run.ts` 和 `node v0.4/run.ts` 会共享偏好。进入不同子目录再运行就会各自保存。这里只演示单用户显式记忆，程序不会从对话里自动提取个人信息。
+[working-memory.ts L19–31](./working-memory.ts#L19-L31) 再用一个临时的 `Map` 挑选内容。
 
-`--forget` 清除工作目录中的语言偏好，已启动任务的配置和历史仍会保留。只在可信目录下使用，`.sparrow/` 中的记录是明文，文件写入恢复需要支持硬链接的文件系统。
+- **键**是读文件时使用的文件名，例如 `part1.txt`。
+- **值**是一对消息，例如模型要求读取 `part1.txt` 的请求和工具返回的 `53`。保留配对关系，模型才知道每段来自哪个文件。
+- 同名文件只看最后一次请求。先移除旧值，再判断新结果能否带回。新结果已在最近三轮里时不用重复。新请求失败或被拒绝时，也不会用旧内容顶替。
+- 最多取两组。每组连同请求一起序列化后最多 512 字节。超过就整组跳过，避免模型误把截断的内容当作完整文件。
 
-接入支持工具调用的 Chat Completions 服务时，设置 `SPARROW_BASE_URL`、`SPARROW_MODEL` 和服务需要的 `SPARROW_API_KEY`，再运行 `node run.ts --live`。自定义任务如 `node run.ts --live "读取 note.txt，告诉我短码的前两位。"` 默认只读。模型服务会收到语言提示、任务和相关工具结果，请确认服务可信。真实模型是否遵循语言偏好取决于模型。
+这是按规则筛选历史。它不会额外调用模型来写摘要，也无法判断哪段内容对任务最重要。两组和 512 字节都是教学取值，限制的仅是补回的内容。最近三轮里的大文件仍可能占用很多 token。程序沿用工具的 `Error:` 前缀约定，正文恰好以它开头也会被跳过。
 
-[返回 Sparrow](../README.md)
+## 选读 · 退出进程再试一次
+
+```sh
+node run.ts --compact --pause
+```
+
+第四段读完就退出，此时还没有 `answer.txt`。在相同的工作目录执行终端打印的 `Resume` 命令。下一次工具请求应当是 `write_file`，无需再次读取任何一段。
+
+- [demo.ts L46–65](./demo.ts#L46-L65) 离线模型只从收到的消息里拼接四段，缺一段就报错。它拿不到验收用的原始短码。
+- [compact.test.ts L25–54](./compact.test.ts#L25-L54) 核对磁盘内容和完整历史。即使重启，记录里也只有四读一写。
+- [loop.test.ts L104–156](./loop.test.ts#L104-L156) 验证一轮内的筛选、跨轮复用调用 ID，以及读取失败后清除旧值。
+- [agent.test.ts L84–106](./agent.test.ts#L84-L106) 在本地模拟 HTTP 服务上检查语言偏好和早期读取是否一起发给模型。
+
+## 和长期记忆有什么区别？
+
+工作记忆每次从当前任务的 `state.sqlite` 消息里重新计算，不会写进共享的 `memory.sqlite`。共享库只保存你主动设置的回复语言。运行数据位于启动目录下的 `.sparrow/v0.5/`，与 v0.4 分开。记录是明文，请使用可信的本地目录，文件写入恢复需要支持硬链接的文件系统。
+
+```sh
+node run.ts --remember zh  # 为后续任务保存中文偏好，也可以用 en
+node run.ts --memory       # 查看语言偏好
+node run.ts --forget       # 清除共享偏好
+node run.ts                # 单文件复制
+node run.ts --pause        # 单文件复制，读取后暂停
+node run.ts --loop         # 重复读取和权限演示
+npm test                   # 运行离线测试
+```
+
+`--compact` 只负责选择四段拼接的离线演示。工作记忆逻辑对所有任务生效，包括 `--live`。接入支持工具调用的 Chat Completions 服务时，设置 `SPARROW_BASE_URL`、`SPARROW_MODEL` 和服务需要的 `SPARROW_API_KEY`。自定义任务默认只读。请确认服务可信，它会收到任务、语言提示和选入上下文的工具结果。
+
+[回看权限判断](./guard.svg) · [回看跨任务偏好](./memory.svg) · [返回 Sparrow](../README.md)

@@ -15,7 +15,7 @@ export function checkBudget(session: Session, pending: number) {
 }
 
 // 只看实际文件名。换一个调用 ID、给 JSON 加空格都不能算新请求。
-function filename(call: Call): string | undefined {
+export function filename(call: Call): string | undefined {
   try {
     const name = JSON.parse(call.function.arguments)?.name
     if (validName(name)) return name

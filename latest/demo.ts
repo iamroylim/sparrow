@@ -42,3 +42,26 @@ export const loopModel: Model = async messages => {
     default: return demoModel(messages)
   }
 }
+
+export const parts = ["part1", "part2", "part3", "part4"]
+
+// 一轮只读一段。故意让第 1 段滑出最近三轮，检验第 5 轮能否拼出完整短码。
+const compactModel: Model = async messages => {
+  const last = messages.at(-1)!
+  if (last.role === "tool" && last.tool_call_id === "write") return demoModel(messages)
+  const next = last.role === "tool" ? parts.indexOf(last.tool_call_id) + 1 : 0
+  const part = parts[next]
+  if (part) return request(part, "read_file", { name: part + ".txt" })
+
+  // 不访问磁盘或验收答案。少任何一段都明确失败，不能偷偷重读。
+  const text = parts.map(id => {
+    const result = messages.find(m => m.role === "tool" && m.tool_call_id === id)
+    if (!result || !result.content || result.content.startsWith("Error:")) {
+      throw new Error(`Missing ${id} in model context`)
+    }
+    return result.content
+  }).join("")
+  return request("write", "write_file", { name: "answer.txt", text })
+}
+
+export const demos = { copy: demoModel, loop: loopModel, compact: compactModel }

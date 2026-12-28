@@ -2,12 +2,13 @@ import { createHash, randomBytes } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { run } from "./agent.ts"
-import { demoModel, loopModel } from "./demo.ts"
+import { demos, parts } from "./demo.ts"
 import { languagePreference } from "./memory.ts"
 import { chatModel } from "./model.ts"
 import { openRun } from "./session.ts"
 
 const copyTask = "先读取 note.txt 文件，等待工具返回结果。得到结果之后，请新建文件 answer.txt，把刚才读到的内容原样写入。"
+const compactTask = "按顺序读取 part1.txt 到 part4.txt，每轮只读一段。把四段原样拼接，写入 answer.txt。"
 
 function liveModel() {
   const { SPARROW_BASE_URL, SPARROW_MODEL, SPARROW_API_KEY } = process.env
@@ -20,7 +21,7 @@ function liveModel() {
 
 async function main() {
   const [mode, ...args] = process.argv.slice(2)
-  const root = join(process.cwd(), ".sparrow", "v0.4")
+  const root = join(process.cwd(), ".sparrow", "v0.5")
   // 只有用户在命令行明确要求时才能改偏好。管理偏好本身不创建任务，也不调用模型。
   if (mode === "--remember") {
     const [language] = args
@@ -36,9 +37,11 @@ async function main() {
     return
   }
   const resume = mode === "--resume"
+  const compact = mode === "--compact"
   const valid = !mode || mode === "--live" || ((mode === "--pause" || mode === "--loop") && !args.length) ||
+    (compact && (!args.length || (args.length === 1 && args[0] === "--pause"))) ||
     (resume && args.length === 1 && /^[a-f0-9]{16}$/.test(args[0]))
-  if (!valid) throw new Error('Usage: node run.ts [--pause | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
+  if (!valid) throw new Error('Usage: node run.ts [--pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
 
   const id = resume ? args[0] : randomBytes(8).toString("hex")
   const dir = join(root, id)
@@ -49,15 +52,22 @@ async function main() {
   const code = randomBytes(4).toString("hex")
   if (!resume) {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
-    writeFileSync(join(dir, "note.txt"), code, { flag: "wx" })
+    if (compact) {
+      for (const [i, part] of parts.entries()) {
+        writeFileSync(join(dir, part + ".txt"), code.slice(2 * i, 2 * i + 2), { flag: "wx" })
+      }
+    } else {
+      writeFileSync(join(dir, "note.txt"), code, { flag: "wx" })
+    }
   }
 
   // 新任务把当前偏好和原始短码一起存进自己的配置。恢复时只给目录，沿用当时的配置。
   const session = openRun(dir, resume ? undefined : {
-    task: task || copyTask, modelKey: live?.key, expected: task ? undefined : code,
+    task: task || (compact ? compactTask : copyTask), modelKey: live?.key, expected: task ? undefined : code,
     language,
+    demo: compact ? "compact" : mode === "--loop" ? "loop" : "copy",
     // 默认任务只需要新建 answer.txt。自定义任务默认只读。
-    writable: task ? [] : ["answer.txt"], loopDemo: mode === "--loop",
+    writable: task ? [] : ["answer.txt"],
   })
   try {
     const { settings, messages } = session
@@ -73,13 +83,13 @@ async function main() {
     } else {
       const target = settings.modelKey ? live ?? liveModel() : undefined
       if (target?.key !== settings.modelKey) throw new Error("Model or endpoint changed")
-      const model = target?.model ?? (settings.loopDemo ? loopModel : demoModel)
+      const model = target?.model ?? demos[settings.demo ?? "copy"]
       for await (const message of run(session, model)) {
         if (message.role === "tool") {
           console.log("  ←", message.content)
           // 收到工具结果时它已经入库。这里退出会关闭连接，下一次启动从保存的位置继续。
-          if (mode === "--pause") {
-            console.log("Paused after the first tool result.")
+          if (mode === "--pause" || (compact && args[0] === "--pause" && message.tool_call_id === parts.at(-1))) {
+            console.log(compact ? "Paused after reading all four parts." : "Paused after the first tool result.")
             return
           }
         } else if (message.tool_calls?.length) {
@@ -93,7 +103,7 @@ async function main() {
       if (!existsSync(answer) || readFileSync(answer, "utf8") !== settings.expected) {
         throw new Error("Copy failed: answer.txt is missing or differs from the original code")
       }
-      console.log("✓ note.txt = answer.txt")
+      console.log(settings.demo === "compact" ? "✓ All four parts match answer.txt" : "✓ note.txt = answer.txt")
     }
   } finally {
     session.close()

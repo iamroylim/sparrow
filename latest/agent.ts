@@ -1,6 +1,7 @@
 import { checkBudget, guardedCall } from "./guard.ts"
 import { languageHints, type Language } from "./memory.ts"
 import type { Session } from "./session.ts"
+import { workingMemory } from "./working-memory.ts"
 
 export type Call = {
   id: string
@@ -78,7 +79,9 @@ function context(messages: Message[], language?: Language) {
   const rounds = messages.flatMap((m, i) => m.role === "assistant" ? [i] : [])
   // 假设四轮从下标 [1, 3, 6, 8] 开始，at(-3) 取到 3。保留下标 0 的任务，再从 3 取到末尾。
   const start = rounds.at(-3) ?? 1
-  const view = [messages[0], ...messages.slice(start)]
+  // 例：读完第 4 段后，窗口里有 2、3、4，工作记忆把第 1 段补在它们前面。
+  const earlier = workingMemory(messages, start)
+  const view = [messages[0], ...earlier, ...messages.slice(start)]
   // 只改即将发给模型的副本。这样每轮都有偏好，原始历史也不会越积越多条系统消息。
   if (language) view.unshift({ role: "system", content: languageHints[language] })
   return view

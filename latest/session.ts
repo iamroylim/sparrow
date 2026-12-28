@@ -9,7 +9,7 @@ type Settings = {
   maxTurns?: number
   maxCalls?: number
   writable?: string[]
-  loopDemo?: boolean
+  demo?: "copy" | "loop" | "compact"
   modelKey?: string
   expected?: string
 }

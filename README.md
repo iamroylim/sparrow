@@ -2,19 +2,19 @@
 
 用 TypeScript 从零写一个小而完整的 Agent Runtime。每一版只回答一个问题，保留一个可以独立运行的目录。
 
-从 [v0.1 模型与工具](./v0.1/README.md) 开始，接着读 [v0.2 中断恢复](./v0.2/README.md)、[v0.3 权限与预算](./v0.3/README.md)，或直接试试 [v0.4 跨任务记忆](./v0.4/README.md)。各版本使用 Node.js 24，默认离线运行。
+从 [v0.1 模型与工具](./v0.1/README.md) 开始，接着读 [v0.2 中断恢复](./v0.2/README.md)、[v0.3 权限与预算](./v0.3/README.md)、[v0.4 跨任务记忆](./v0.4/README.md)，或直接试试 [v0.5 工作记忆](./v0.5/README.md)。各版本使用 Node.js 24，默认离线运行。
 
 ## 只看这次改了什么
 
 [latest/](./latest/README.md) 从 v0.3 开始跟随开发，文件路径保持不变。每次发布时，同一份代码还会保存在独立的版本目录里。旧版本可以随时运行。
 
 ```sh
-node latest/run.ts               # 运行当前版本
-git diff main -- latest/         # 在开发分支对照上一次发布
-git log -p -- latest/agent.ts    # 按提交看核心循环的演变
+node latest/run.ts --compact        # 运行本版实验
+git diff --no-index -- v0.4 latest  # 只看 v0.4 到当前版本的变化
+git log -p -- latest/agent.ts       # 按提交看核心循环的演变
 ```
 
-只看 v0.4 的记忆逻辑，可以用 `git diff main -- latest/run.ts latest/memory.ts latest/agent.ts`。合入后，在 `main` 上用 `git diff HEAD^ HEAD -- latest/` 回看最近一次提交。
+只看模型上下文增加了什么，运行 `git diff --no-index -- v0.4/agent.ts latest/agent.ts`。直接比较两个目录或文件时，退出码 1 表示找到了差异。
 
 ## [v0.1 · It works](./v0.1/README.md)
 
@@ -79,3 +79,17 @@ node v0.4/run.ts --forget       # 清除偏好，后续新任务使用默认回�
 ![共享偏好更新为英文后，新任务用英文，恢复的任务仍用中文](./v0.4/memory.svg)
 
 [跑一次暂停和恢复实验](./v0.4/README.md) · [看偏好如何保存](./v0.4/memory.ts) · [看偏好如何进入模型请求](./v0.4/agent.ts#L75-L85)
+
+## [v0.5 · It stays focused](./v0.5/README.md)
+
+**每轮读一段短码，只保留最近三轮。读完第四段，还能拼出完整答案吗？**
+
+```sh
+node v0.5/run.ts --compact
+```
+
+程序把随机短码拆成四份。第五轮写入前，Sparrow 从当前任务的历史里找回第一段的读取结果。文件只读一次，验收时用完整短码核对答案。
+
+![v0.5 给最近三轮补回第一轮的短读取，四段拼成 53a64b9c](./v0.5/context.svg)
+
+[跑四段拼接实验](./v0.5/README.md) · [看如何筛选历史](./v0.5/working-memory.ts) · [看模型最终收到的消息](./v0.5/agent.ts#L78-L88)

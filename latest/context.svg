@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="454" viewBox="0 0 900 454" role="img" aria-labelledby="title desc">
+  <title id="title">Sparrow v0.5 · It stays focused</title>
+  <desc id="desc">同一组四次读取，SQLite 里都能找到。第五轮时，v0.4 的三轮窗口丢掉了 53，v0.5 从第一轮中挑出这次读取，和最近三轮拼出 53a64b9c。</desc>
+  <defs>
+    <style>
+      text { font: 18px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #1d3934 }
+      .title { font-weight: 700; font-size: 20px }
+      .small { fill: #536c65; font-size: 16px }
+      .code { font: 600 22px ui-monospace, "SFMono-Regular", Consolas, monospace }
+      .green { fill: #14614b }
+      .warm { fill: #93431e }
+      .center { text-anchor: middle }
+    </style>
+    <g id="recent">
+      <rect x="360" width="100" height="56" rx="10" fill="#dceee5"/>
+      <rect x="472" width="100" height="56" rx="10" fill="#dceee5"/>
+      <rect x="584" width="100" height="56" rx="10" fill="#dceee5"/>
+      <text x="410" y="36" class="center green code">a6</text>
+      <text x="522" y="36" class="center green code">4b</text>
+      <text x="634" y="36" class="center green code">9c</text>
+    </g>
+  </defs>
+  <rect width="900" height="454" rx="18" fill="#f8f8f3"/>
+  <g transform="translate(30 17)">
+    <path fill="#975b33" d="M0 12 15 15 24 3 34 1 41 9 38 21 26 30 13 26Z"/>
+    <path fill="#edb264" d="m39 9 10 4-10 3z"/>
+    <path fill="#f7dbad" d="M21 17 39 13 38 21 26 30 13 26Z"/>
+    <path fill="#50382c" d="m0 12 16 3 12 2-15 9z"/>
+    <circle cx="34" cy="9" r="2.3" fill="#232e2b"/>
+  </g>
+  <text x="93" y="41" class="title">Sparrow  /  v0.5</text>
+  <text x="868" y="40" class="small" text-anchor="end">It stays focused　·　第 5 轮，模型能看到哪几段？</text>
+  <path d="M30 65H870M30 195H870M30 390H870" stroke="#d1dbd4"/>
+  <g class="center">
+    <text x="298" y="100" class="small">第 1 轮</text>
+    <text x="410" y="100" class="small">第 2 轮</text>
+    <text x="522" y="100" class="small">第 3 轮</text>
+    <text x="634" y="100" class="small">第 4 轮</text>
+  </g>
+  <text x="34" y="138" class="title">SQLite 的记录</text>
+  <text x="34" y="164" class="small">每轮读取一个文件</text>
+  <rect x="248" y="117" width="100" height="56" rx="10" fill="#dceee5"/>
+  <text x="298" y="153" class="center code green">53</text>
+  <use href="#recent" y="117"/>
+  <text x="784" y="152" class="center">共 4 次读取</text>
+  <text x="34" y="238" class="title">v0.4 的请求</text>
+  <text x="34" y="264" class="small">只看最近三轮</text>
+  <rect x="248" y="216" width="100" height="56" rx="10" stroke="#ad9587" stroke-width="1.5" stroke-dasharray="5 5" fill="none"/>
+  <text x="298" y="250" class="center small">已滑出</text>
+  <use href="#recent" y="216"/>
+  <text x="784" y="251" class="center warm">缺少第 1 段</text>
+  <text x="34" y="326" class="title">v0.5 的请求</text>
+  <text x="34" y="352" class="small">工作记忆 + 最近三轮</text>
+  <rect x="248" y="304" width="100" height="56" rx="10" fill="#fae3bc" stroke="#d99946"/>
+  <text x="298" y="340" class="center code warm">53</text>
+  <use href="#recent" y="304"/>
+  <path d="M248 145Q200 145 200 190V297Q200 332 237 332m-8-6 8 6-8 6" stroke="#b67028" stroke-width="2.2" fill="none"/>
+  <text x="784" y="340" class="center code green">53a64b9c</text>
+  <text x="450" y="426" class="center">第 1 段来自已保存的工具结果。模型拿到了四段，文件仍然只读了四次。</text>
+</svg>

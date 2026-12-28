@@ -81,7 +81,7 @@ test("一个响应里有多个调用，失败也要按 ID 回填，下一轮可�
   ])
 })
 
-test("偏好随每次模型请求发送，裁剪到三轮后仍保留，任务历史不重复保存提示", async t => {
+test("偏好、早期读取和最近三轮一起发给模型，原始历史不变", async t => {
   const dir = workspace(t)
   const session = openRun(dir, { task: "copy", language: "zh" })
   t.after(() => session.close())
@@ -94,11 +94,12 @@ test("偏好随每次模型请求发送，裁剪到三轮后仍保留，任务�
   }
   await Array.fromAsync(stream(session, chatModel(baseURL, "test")))
   assert.equal(requests.length, 2)
-  for (const { messages } of requests) {
+  for (const [i, { messages }] of requests.entries()) {
     assert.equal(messages[0].role, "system")
     assert.match(messages[0].content!, /Chinese/)
     assert.deepEqual(messages[1], { role: "user", content: "copy" })
-    assert.deepEqual(messages.slice(2).map(m => m.role), ["assistant", "tool", "assistant", "tool", "assistant", "tool"])
+    // 两次请求分别有 1、2 个早期读取。每个结果都带着自己的请求，最后三轮原样保留。
+    assert.deepEqual(messages.slice(2), session.messages.slice(1, 9 + 2 * i))
   }
   assert.equal(session.messages.length, 12)
   assert.equal(session.messages[0].role, "user")
