@@ -8,7 +8,7 @@ import { test, type TestContext } from "node:test"
 function setup(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), "sparrow-trace-"))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
-  const root = join(cwd, ".sparrow", "v0.8")
+  const root = join(cwd, ".sparrow", "v0.9")
   const invoke = (...args: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, "run.ts"), ...args],
     { cwd, env: {}, encoding: "utf8", timeout: 10000 })
   function cli(...args: string[]) {

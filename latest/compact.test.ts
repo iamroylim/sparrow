@@ -33,7 +33,7 @@ for (const pause of [false, true]) {
     const log = cli("--compact", ...(pause ? ["--pause"] : []))
     const id = log.match(/^Run: (\S+)$/m)?.[1]
     assert.ok(id)
-    const dir = join(cwd, ".sparrow", "v0.8", id)
+    const dir = join(cwd, ".sparrow", "v0.9", id)
     assert.equal(log.match(/^Workspace: (.+)$/m)?.[1], dir)
     const reads: [string, object, string][] = [1, 2, 3, 4].map(i => {
       const name = `part${i}.txt`

@@ -16,7 +16,7 @@ function ask(t: TestContext) {
   const run = output.match(/^Run: ([a-f0-9]{16})$/m)
   assert.ok(run, output)
   const id = run[1]
-  const dir = join(cwd, ".sparrow", "v0.8", id)
+  const dir = join(cwd, ".sparrow", "v0.9", id)
   const code = readFileSync(join(dir, "note.txt"), "utf8")
   assert.ok(code)
   const answer = join(dir, "answer.txt")

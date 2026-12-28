@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 import { run } from "./agent.ts"
 import { demos, parts } from "./demo.ts"
+import { runEval } from "./eval.ts"
 import { languagePreference } from "./memory.ts"
 import { chatModel } from "./model.ts"
 import { sandbox } from "./sandbox.ts"
@@ -51,8 +52,9 @@ function oneLine(value: unknown) {
 
 async function main() {
   const [mode, ...args] = process.argv.slice(2)
+  if (mode === "--eval" && !args.length) return runEval()
   if (mode === "--sandbox" && !args.length) return sandboxDemo()
-  const root = join(process.cwd(), ".sparrow", "v0.8")
+  const root = join(process.cwd(), ".sparrow", "v0.9")
   // 回放在加载模型、读取偏好和创建任务之前就返回。即使原任务用的是真实模型也能离线查看。
   if (mode === "--trace") {
     if (args.length !== 1 || !/^[a-f0-9]{16}$/.test(args[0])) throw new Error("Usage: node run.ts --trace <runId>")
@@ -82,7 +84,7 @@ async function main() {
     (compact && (!args.length || (args.length === 1 && args[0] === "--pause"))) ||
     (resume && /^[a-f0-9]{16}$/.test(args[0]) &&
       (decision ? args.length === 2 && /^[1-9]\d*$/.test(args[1]) : args.length === 1))
-  if (!valid) throw new Error('Usage: node run.ts [--trace <runId> | --ask [--live] | --approve <runId> <position> | --reject <runId> <position> | --sandbox | --pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
+  if (!valid) throw new Error('Usage: node run.ts [--eval | --trace <runId> | --ask [--live] | --approve <runId> <position> | --reject <runId> <position> | --sandbox | --pause | --compact [--pause] | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
 
   const id = resume ? args[0] : randomBytes(8).toString("hex")
   const dir = join(root, id)

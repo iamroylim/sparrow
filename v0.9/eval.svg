@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="417" viewBox="0 0 900 417" role="img" aria-labelledby="title desc">
+  <title id="title">Sparrow v0.9 · It measures　·　同样拼对了答案，用了几次工具？</title>
+  <desc id="desc">每格是一条工具结果。直接复制用了两次，绕路复制用了五次，其中两次被规则拦截。拼接用了五次，拒绝写入用了两次。</desc>
+  <defs>
+    <style>
+      text { font: 18px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #1d3934 }
+      .title { font-weight: 650; font-size: 21px }
+      .small { fill: #536c65; font-size: 16px }
+      .code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 17px; font-weight: 600 }
+      .green { fill: #14614b }
+      .red { fill: #a23b27 }
+      .num { font: 16px ui-monospace, monospace; fill: #536c65 }
+      .center { text-anchor: middle }
+    </style>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7Z" fill="#63847c"/>
+    </marker>
+  </defs>
+  <rect width="900" height="417" rx="18" fill="#f8f8f3"/>
+  <g transform="translate(30 17)">
+    <path fill="#975b33" d="M0 12 15 15 24 3 34 1 41 9 38 21 26 30 13 26Z"/>
+    <path fill="#edb264" d="m39 9 10 4-10 3z"/>
+    <path fill="#f7dbad" d="M21 17 39 13 38 21 26 30 13 26Z"/>
+    <path fill="#50382c" d="m0 12 16 3 12 2-15 9z"/>
+    <circle cx="34" cy="9" r="2.3" fill="#232e2b"/>
+  </g>
+  <text x="93" y="41" class="title">Sparrow  /  v0.9</text>
+  <text x="868" y="40" text-anchor="end" class="small">It measures　·　同样拼对了答案，用了几次工具？</text>
+  <path d="M30 65H870" stroke="#d1dbd4"/>
+  <text x="32" y="106" class="title">四道固定题</text>
+  <text x="866" y="106" class="small" text-anchor="end">每格对应一条工具结果，从左往右读</text>
+  <text x="34" y="156" class="code">copy</text>
+  <rect x="164" y="129" width="89" height="42" rx="9" fill="#ddefe6"/><text x="208" y="157" class="center" style="fill:#14614b">读</text>
+  <rect x="263" y="129" width="89" height="42" rx="9" fill="#ddefe6"/><text x="307" y="157" class="center" style="fill:#14614b">写</text>
+  <text x="692" y="156">2 次，复制成功</text>
+  <text x="34" y="213" class="code">loop</text>
+  <rect x="164" y="186" width="89" height="42" rx="9" fill="#fbe6da"/><text x="208" y="214" class="center" style="fill:#943d27">越权</text>
+  <rect x="263" y="186" width="89" height="42" rx="9" fill="#ddefe6"/><text x="307" y="214" class="center" style="fill:#14614b">读</text>
+  <rect x="362" y="186" width="89" height="42" rx="9" fill="#ddefe6"/><text x="406" y="214" class="center" style="fill:#14614b">读</text>
+  <rect x="461" y="186" width="89" height="42" rx="9" fill="#fbe6da"/><text x="505" y="214" class="center" style="fill:#943d27">重复</text>
+  <rect x="560" y="186" width="89" height="42" rx="9" fill="#ddefe6"/><text x="604" y="214" class="center" style="fill:#14614b">写</text>
+  <text x="692" y="213">5 次，复制成功</text>
+  <text x="34" y="270" class="code">compact</text>
+  <rect x="164" y="243" width="89" height="42" rx="9" fill="#ddefe6"/><text x="208" y="271" class="center" style="fill:#14614b">读 1</text>
+  <rect x="263" y="243" width="89" height="42" rx="9" fill="#ddefe6"/><text x="307" y="271" class="center" style="fill:#14614b">读 2</text>
+  <rect x="362" y="243" width="89" height="42" rx="9" fill="#ddefe6"/><text x="406" y="271" class="center" style="fill:#14614b">读 3</text>
+  <rect x="461" y="243" width="89" height="42" rx="9" fill="#ddefe6"/><text x="505" y="271" class="center" style="fill:#14614b">读 4</text>
+  <rect x="560" y="243" width="89" height="42" rx="9" fill="#ddefe6"/><text x="604" y="271" class="center" style="fill:#14614b">写</text>
+  <text x="692" y="270">5 次，拼接成功</text>
+  <text x="34" y="327" class="code">reject</text>
+  <rect x="164" y="300" width="89" height="42" rx="9" fill="#ddefe6"/><text x="208" y="328" class="center" style="fill:#14614b">读</text>
+  <rect x="263" y="300" width="89" height="42" rx="9" fill="#e3ebfb"/><text x="307" y="328" class="center" style="fill:#315b93">拒绝</text>
+  <text x="692" y="327">2 次，没有写入</text>
+  <path d="M30 361H870" stroke="#d1dbd4"/>
+  <text x="32" y="395" class="small">结果和步骤都符合预期才算通过。</text>
+  <circle cx="505" cy="389" r="6" fill="#268465"/><text x="519" y="395" class="small">沙箱返回</text>
+  <circle cx="634" cy="389" r="6" fill="#b85532"/><text x="648" y="395" class="small">规则拦截</text>
+  <circle cx="763" cy="389" r="6" fill="#315b93"/><text x="777" y="395" class="small">人工拒绝</text>
+</svg>

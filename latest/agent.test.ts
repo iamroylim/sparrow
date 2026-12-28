@@ -146,7 +146,7 @@ test("审批前先核对模型，配置错误不会让批准生效，拒绝后�
   const result = requests[1].messages.at(-1)
   assert.ok(result?.role === "tool" && result.tool_call_id === "w")
   assert.match(result.content, /^Error: REJECTED/)
-  assert.equal(existsSync(join(cwd, ".sparrow", "v0.8", id, "answer.txt")), false)
+  assert.equal(existsSync(join(cwd, ".sparrow", "v0.9", id, "answer.txt")), false)
 })
 
 test("拒绝后一次写入，不能掩盖先前已写入的文件丢失", async t => {
@@ -160,7 +160,7 @@ test("拒绝后一次写入，不能掩盖先前已写入的文件丢失", async
   const { stdout } = await cli("--ask", "--live")
   const id = stdout.match(/^Run: (\w+)$/m)![1]
   assert.match((await cli("--approve", id, "2")).stdout, /Pending write #3/)
-  const answer = join(cwd, ".sparrow", "v0.8", id, "answer.txt")
+  const answer = join(cwd, ".sparrow", "v0.9", id, "answer.txt")
   assert.equal(readFileSync(answer, "utf8"), "first")
   rmSync(answer)
   await assert.rejects(cli("--reject", id, "3"), /Copy failed/)

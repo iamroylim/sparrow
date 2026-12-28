@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="464" viewBox="0 0 900 464" role="img" aria-labelledby="title desc">
+  <title id="title">Sparrow v0.4 · It remembers</title>
+  <desc id="desc">任务 A 在偏好为中文时启动。改成英文后，新任务 B 用英文回答。恢复 A 读取的是它自己的记录，仍然用中文。</desc>
+  <defs>
+    <style>
+      text { font: 18px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #1d3934 }
+      .title { font-weight: 700; font-size: 20px }
+      .small { fill: #536c65; font-size: 16px }
+      .code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 17px }
+      .green { fill: #14614b }
+      .blue { fill: #315b93 }
+      .center { text-anchor: middle }
+      .num { font-size: 15px; font-weight: 650; fill: white; text-anchor: middle }
+    </style>
+  </defs>
+  <rect width="900" height="464" rx="18" fill="#f8f8f3"/>
+  <g transform="translate(30 17)">
+    <path fill="#975b33" d="M0 12 15 15 24 3 34 1 41 9 38 21 26 30 13 26Z"/>
+    <path fill="#edb264" d="m39 9 10 4-10 3z"/>
+    <path fill="#f7dbad" d="M21 17 39 13 38 21 26 30 13 26Z"/>
+    <path fill="#50382c" d="m0 12 16 3 12 2-15 9z"/>
+    <circle cx="34" cy="9" r="2.3" fill="#232e2b"/>
+  </g>
+  <text x="93" y="41" class="title">Sparrow  /  v0.4</text>
+  <text x="868" y="40" text-anchor="end" class="small">It remembers　·　偏好改了，暂停的任务会跟着变吗？</text>
+  <path d="M30 65H870" fill="none" stroke="#d1dbd4"/>
+  <text x="32" y="105" class="title">共享偏好</text>
+  <text x="32" y="131" class="small code">memory.sqlite</text>
+  <rect x="203" y="85" width="277" height="70" rx="10" fill="#e1efe8"/>
+  <circle cx="227" cy="108" r="13" fill="#14614b"/>
+  <text x="227" y="113" class="num">1</text>
+  <text x="251" y="113" class="code green">--remember zh</text>
+  <text x="251" y="140" class="green">记住中文偏好</text>
+  <path d="M493 121H578m-9-6 9 6-9 6" stroke="#647872" stroke-width="2" fill="none"/>
+  <text x="535" y="109" class="small center">更新</text>
+  <rect x="592" y="85" width="277" height="70" rx="10" fill="#e3ebf8"/>
+  <circle cx="616" cy="108" r="13" fill="#315b93"/>
+  <text x="616" y="113" class="num">3</text>
+  <text x="640" y="113" class="code blue">--remember en</text>
+  <text x="640" y="140" class="blue">改用英文</text>
+  <path d="M341 155V214m-6-9 6 9 6-9" fill="none" stroke="#268268" stroke-width="2"/>
+  <path d="M730 155V214m-6-9 6 9 6-9" fill="none" stroke="#527cb5" stroke-width="2"/>
+  <text x="355" y="188" class="small">启动时复制</text>
+  <text x="744" y="188" class="small">启动时复制</text>
+  <text x="32" y="249" class="title">各自的任务</text>
+  <text x="32" y="275" class="small code">state.sqlite</text>
+  <rect x="203" y="219" width="277" height="155" rx="11" fill="#fff" stroke="#afd3c1"/>
+  <rect x="592" y="219" width="277" height="155" rx="11" fill="#fff" stroke="#aec6e7"/>
+  <circle cx="227" cy="246" r="13" fill="#14614b"/>
+  <text x="227" y="251" class="num">2</text>
+  <text x="251" y="252">启动 A，读取后暂停</text>
+  <text x="251" y="283" class="green code">language = "zh"</text>
+  <circle cx="616" cy="246" r="13" fill="#315b93"/>
+  <text x="616" y="251" class="num">4</text>
+  <text x="640" y="252">启动 B</text>
+  <text x="640" y="283" class="blue code">language = "en"</text>
+  <path d="M220 303H462M609 303H851" stroke="#d1dbd4"/>
+  <path d="M582 338H490m9-6-9 6 9 6" fill="none" stroke="#647872" stroke-width="2"/>
+  <text x="536" y="326" class="small center">再恢复 A</text>
+  <circle cx="227" cy="340" r="13" fill="#14614b"/>
+  <text x="227" y="345" class="num">5</text>
+  <text x="251" y="347" class="title green">复制完成！</text>
+  <text x="640" y="347" class="title blue">Copy complete!</text>
+  <path d="M30 400H870" fill="none" stroke="#d1dbd4"/>
+  <text x="450" y="438" class="center">新任务读取当前偏好，恢复旧任务读取启动时保存的那一份。</text>
+</svg>
