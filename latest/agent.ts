@@ -1,4 +1,5 @@
 import { checkBudget, guardedCall } from "./guard.ts"
+import { languageHints, type Language } from "./memory.ts"
 import type { Session } from "./session.ts"
 
 export type Call = {
@@ -9,6 +10,7 @@ export type Call = {
 
 export type Reply = { role: "assistant"; content: string | null; tool_calls?: Call[] }
 export type Message =
+  | { role: "system"; content: string }
   | { role: "user"; content: string }
   | Reply
   | { role: "tool"; tool_call_id: string; content: string }
@@ -62,7 +64,7 @@ async function* loop(session: Session, model: Model) {
       }
     }
 
-    const reply = await model(context(messages))
+    const reply = await model(context(messages, settings.language))
     turns++
     // 请求工具的消息也要先保存。若在 yield 处退出，下次能找回模型要求的工具和参数。
     session.append(reply)
@@ -70,11 +72,14 @@ async function* loop(session: Session, model: Model) {
   }
 }
 
-// 模型只看用户任务和最近三轮。按 assistant 切分，避免单独留下没有请求的工具结果。
+// 按 assistant 切分最近三轮，避免单独留下没有请求的工具结果。
 // SQLite 里仍保留完整历史，权限检查、预算和恢复都使用原数组。
-function context(messages: Message[]) {
+function context(messages: Message[], language?: Language) {
   const rounds = messages.flatMap((m, i) => m.role === "assistant" ? [i] : [])
   // 假设四轮从下标 [1, 3, 6, 8] 开始，at(-3) 取到 3。保留下标 0 的任务，再从 3 取到末尾。
   const start = rounds.at(-3) ?? 1
-  return [messages[0], ...messages.slice(start)]
+  const view = [messages[0], ...messages.slice(start)]
+  // 只改即将发给模型的副本。这样每轮都有偏好，原始历史也不会越积越多条系统消息。
+  if (language) view.unshift({ role: "system", content: languageHints[language] })
+  return view
 }

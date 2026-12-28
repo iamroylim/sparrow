@@ -81,6 +81,29 @@ test("一个响应里有多个调用，失败也要按 ID 回填，下一轮可�
   ])
 })
 
+test("偏好随每次模型请求发送，裁剪到三轮后仍保留，任务历史不重复保存提示", async t => {
+  const dir = workspace(t)
+  const session = openRun(dir, { task: "copy", language: "zh" })
+  t.after(() => session.close())
+  const { baseURL, requests } = await fakeServer(t, {
+    role: "assistant", content: null, tool_calls: [call("5", "read_file", { name: "new.txt" })],
+  })
+  for (const id of ["1", "2", "3", "4"]) {
+    session.append({ role: "assistant", content: null, tool_calls: [call(id, "read_file", { name: id + ".txt" })] })
+    session.append({ role: "tool", tool_call_id: id, content: id })
+  }
+  await Array.fromAsync(stream(session, chatModel(baseURL, "test")))
+  assert.equal(requests.length, 2)
+  for (const { messages } of requests) {
+    assert.equal(messages[0].role, "system")
+    assert.match(messages[0].content!, /Chinese/)
+    assert.deepEqual(messages[1], { role: "user", content: "copy" })
+    assert.deepEqual(messages.slice(2).map(m => m.role), ["assistant", "tool", "assistant", "tool", "assistant", "tool"])
+  }
+  assert.equal(session.messages.length, 12)
+  assert.equal(session.messages[0].role, "user")
+})
+
 test("模型提前猜了内容，即使工具成功且模型报告完成，默认任务也应失败", async t => {
   const { baseURL } = await fakeServer(t, {
     role: "assistant", content: null,

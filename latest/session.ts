@@ -2,8 +2,10 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import type { Message } from "./agent.ts"
+import type { Language } from "./memory.ts"
 
 type Settings = {
+  language?: Language
   maxTurns?: number
   maxCalls?: number
   writable?: string[]

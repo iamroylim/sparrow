@@ -1,90 +1,94 @@
-# v0.3 · It behaves
+# v0.4 · It remembers
 
-**模型可以提出请求。运行时要决定这一次能不能执行、被拒绝后是否还能继续。**
+**我已经说过喜欢中文回复了。下次启动 Sparrow，还得再说一遍吗？**
 
-沿用上一版的复制任务。这次让模型故意犯两个错，看看它还能不能把文件写对。
+v0.3 能接着做上次没做完的任务。v0.4 让一个全新的任务也能用上之前保存的语言偏好。新任务有自己的消息历史，读不到上次的对话和文件。
 
 ## 先跑起来
 
-在 `v0.3/` 内使用 Node.js 24。默认离线，无需安装依赖。
+在本目录使用 Node.js 24，无需安装依赖或配置密钥。以下命令都在同一个工作目录执行，每行启动一个新进程。
 
 ```sh
-node run.ts --loop
+node run.ts --remember zh     # 保存中文偏好
+node run.ts --memory          # Language: zh
+node run.ts                   # Agent: 复制完成！
+node run.ts --remember en     # 把原来的偏好改为英文
+node run.ts                   # Agent: Copy complete!
+node run.ts --forget          # 清除这条偏好
+node run.ts                   # Agent: It works!
 ```
 
-![五次请求中的两次拒绝和三次文件操作](./guard.svg)
+看终端里的 `Agent` 一行。每次任务仍会生成新短码、读写文件并校验内容。偏好只影响最终回复的语言。离线模型按固定规则回复，存取偏好和组装请求都经过真实的运行时。
 
-图里的短码来自一次实际运行，每次启动都会生成新的短码。[脚本模型](./demo.ts)决定请求顺序，权限判断、读写文件、存储和验收都走真实代码。换成真实模型，能否利用拒绝信息纠正自己的行为取决于模型。
+## 再试一次，任务中途换语言
 
-第 4 次请求被拦下来后，运行时仍然会保存一条消息。
-
-```ts
-{
-  role: "tool",
-  tool_call_id: "read-3",
-  content: "Error: REPEATED_READ. Use the previous result or change tools."
-}
+```sh
+node run.ts --remember zh
+node run.ts --pause           # 任务 A，保留终端打印的 Resume 命令
+node run.ts --remember en
+node run.ts                   # 新任务 B，得到英文回复
 ```
 
-这样模型能看到哪个请求被拒绝、原因是什么。它从第 3 次请求的结果里取回短码，接着发出第 5 次请求。最终程序会读回 `answer.txt`，与原始短码逐字核对。
+现在执行 **任务 A** 打印的 `Resume` 命令。你会看到中文的「复制完成！」。用 `node run.ts --memory` 查看，当前偏好依然是 `en`。
 
-## 必读 · 把 v0.2 的循环多走一步
+![启动时复制一份语言偏好，恢复时读取任务自己的记录](./memory.svg)
 
-1. [agent.ts L47–61 · loop](./agent.ts#L47-L61) 先找出这一轮还没完成的调用，检查整批预算，再逐个执行。原来的 `slice(completed)` 仍然决定从哪里恢复。
-2. [guard.ts L7–15 · checkBudget](./guard.ts#L7-L15) 数一数 SQLite 历史里已经有多少条工具结果。假设可用 6 次，已经用掉 5 次，现在模型一口气要写两个文件，`5 + 2 > 6`，两个文件都不会写。模型请求已经保存，再次恢复仍会停在这里。
-3. [guard.ts L77–93 · guardedCall](./guard.ts#L77-L93) 在执行工具前检查权限。运行时只允许读取当前任务目录下的简单 `.txt` 文件，创建文件还需要命中任务的可写名单。复制示例只授权 `answer.txt`，不能覆盖已有文件。
-4. [guard.ts L49–53 · blockReason](./guard.ts#L49-L53) 先看哪两种情况会拒绝读取。想知道重启后计数如何恢复，再看 [L55–75 的历史回放](./guard.ts#L55-L75)。
+## 必读 · 跟着一条偏好走
 
-### 为什么只判断文件名相同还不够？
+### 1. 把语言存在任务目录外
 
-下面的 A、B、C 分别代表三个不同的文件。假设它们的内容一直没变。
+[run.ts L23–37](./run.ts#L23-L37) 处理管理命令。只有明确执行 `--remember zh` 或 `--remember en` 才会保存偏好。给模型的两个文件工具都没有修改偏好的接口。
 
-| 读取顺序 | 运行时看到的事实 | 下一次读取 |
+[memory.ts L19–33](./memory.ts#L19-L33) 把 SQLite 的 `preferences` 表当成一个能跨进程保留的 JS `Map`。这张表仅用到一个键。
+
+| JS 中的操作 | 对应的 SQL | 结果 |
 | --- | --- | --- |
-| A → A | 已连续读取同一个文件两次 | 再读 A，返回 `REPEATED_READ` |
-| A → B → A → B | 最后两次都在重复以前的结果 | 再读 A 或 B，返回 `NO_PROGRESS` |
-| A → B → A → B | 同样已经停滞 | 改读 C，放行 |
+| `set("language", "zh")` | `INSERT OR REPLACE` | 首次新增，再写就替换 |
+| `get("language")` | `SELECT` | 读到 `zh`、`en` 或 `undefined` |
+| `delete("language")` | `DELETE` | 新任务使用默认回复 |
 
-`seen` 是一个 `Map<文件标识, 上一次结果>`。某个文件第一次出现，或读到的内容与上次不同，就将 `stalled` 清零。运行时重放历史时会跳过自己拦下的请求，避免把拒绝信息误当成文件的新内容。
-
-在不区分大小写的磁盘上，`note.txt` 和 `Note.txt` 指向同一个文件。[guard.ts L27–36](./guard.ts#L27-L36) 用设备号和文件编号认出它。文件还不存在时，先按名字记录失败的尝试。
-
-这里只判断文件读取的变化。运行时假设任务目录由当前任务独占，其他程序如果在背后修改文件，重复检测可能错过变化。
-
-### 拒绝和停机有什么区别？
-
-- **单次拒绝**会用原调用 ID 回填原因。拒绝、工具报错和成功各消耗一个名额。模型可以根据结果改用其他办法。
-- **整批超预算**会抛出 `Tool budget exceeded`，本批不会执行，循环结束。每次任务默认最多 6 个工具结果，另有 8 轮模型回复上限。一轮可以要求多个工具，所以要分开计数。
-
-## 选读 · 模型看到的历史和数据库里的历史
-
-[agent.ts L73–80 · context](./agent.ts#L73-L80) 保留最初的用户任务和最近三轮完整消息。比如第 2 轮请求了两个工具，两个结果都要跟着这条请求一起留在上下文里。直接截取最后几条消息可能截掉请求，只剩结果。
+例如 A 和 B 都从仓库根目录启动，数据就放在这里。实际的任务目录名是随机 ID。
 
 ```text
-SQLite        用户任务  [第 1 轮]  [第 2 轮]  [第 3 轮]  [第 4 轮]
-交给模型       用户任务             [第 2 轮]  [第 3 轮]  [第 4 轮]
+.sparrow/v0.4/
+├── memory.sqlite       共享偏好，现在是 en
+├── A/state.sqlite      启动 A 时的偏好 zh 和 A 的消息
+└── B/state.sqlite      启动 B 时的偏好 en 和 B 的消息
 ```
 
-完整记录仍然用于恢复、预算和重复检测。三轮是便于观察的教学取值，模型可能忘掉更早的线索，也不能据此保证输入的 token 数量。
+### 2. 启动时复制，恢复时沿用
 
-## 其他运行方式
+[run.ts L47–61](./run.ts#L47-L61) 只在启动新任务时读取共享偏好。
 
-```sh
-node run.ts                   # 正常复制
-node run.ts --pause           # 读取之后退出
-node run.ts --resume <runId>  # 在原工作目录用终端打印的 ID 继续
-npm test                      # 包含中断恢复和强制退出测试
+```ts
+const language = resume ? undefined : languagePreference(root)
 ```
 
-要接入支持工具调用的 Chat Completions 服务，设置环境变量 `SPARROW_BASE_URL` 和 `SPARROW_MODEL`。需要密钥的服务通过 `SPARROW_API_KEY` 认证。运行前确认服务地址可信，任务与工具结果会发送给该服务。
+恢复时 `openRun` 的第二个参数也会是 `undefined`。于是它跳过初始化，直接从 A 的 `state.sqlite` 读回原来的 `settings.language`。这里沿用了 v0.2 保存任务配置的逻辑。
 
-```sh
-node run.ts --live
-node run.ts --live "读取 note.txt，告诉我短码的前两位。"
+### 3. 每次请求都把偏好告诉模型
+
+[agent.ts L77–85](./agent.ts#L77-L85) 沿用 v0.3 的最近三轮窗口。先构造本次请求的消息数组，有语言偏好时再用 `unshift` 在开头加一条固定提示。
+
+```text
+任务历史     用户任务  [第 1 轮]  [第 2 轮]  [第 3 轮]  [第 4 轮]
+模型请求     语言提示  用户任务   [第 2 轮]  [第 3 轮]  [第 4 轮]
 ```
 
-第一条命令使用默认复制任务。第二条是自定义任务，默认只读，结果自行检查。若在 TypeScript 中创建任务，调用方可以给 [openRun](./session.ts) 传入 `{ task, writable: ["report.txt"], maxCalls: 4 }`。可写名单和预算会随任务保存。
+提示只出现在发给模型的副本里。即使最早几轮被裁掉，偏好仍然在，也不会每一轮都往历史里追加同一句话。
 
-运行记录在当前目录的 `.sparrow/v0.3/<runId>/`，与旧版分开。它保留了明文消息、文件和 SQLite 数据库，不应对外分享。只在可信本地目录运行，工具与运行时仍在同一进程。文件写入恢复需要支持硬链接的文件系统。
+## 选读 · 可以跳过的细节
 
-[看权限与预算测试](./guard.test.ts) · [看停滞与上下文测试](./loop.test.ts) · [返回 Sparrow](../README.md)
+- [session.ts L33–53](./session.ts#L33-L53) 把 `language` 和工具权限一起写入任务配置，恢复时用 `JSON.parse` 还原。
+- [demo.ts L20–24](./demo.ts#L20-L24) 离线演示从收到的提示选择回复语言。用 `node run.ts --loop` 可以复跑 [v0.3 的越权与重复读取案例](./guard.svg)。
+- [memory.test.ts L53–66](./memory.test.ts#L53-L66) 验证修改、清除偏好后恢复旧任务。[agent.test.ts L84–105](./agent.test.ts#L84-L105) 检查真正发到本地模拟 HTTP 服务的消息。运行 `npm test` 可执行全部测试。
+
+## 使用边界
+
+偏好按 **启动命令时的工作目录** 隔离。从仓库根目录运行 `node latest/run.ts` 和 `node v0.4/run.ts` 会共享偏好。进入不同子目录再运行就会各自保存。这里只演示单用户显式记忆，程序不会从对话里自动提取个人信息。
+
+`--forget` 清除工作目录中的语言偏好，已启动任务的配置和历史仍会保留。只在可信目录下使用，`.sparrow/` 中的记录是明文，文件写入恢复需要支持硬链接的文件系统。
+
+接入支持工具调用的 Chat Completions 服务时，设置 `SPARROW_BASE_URL`、`SPARROW_MODEL` 和服务需要的 `SPARROW_API_KEY`，再运行 `node run.ts --live`。自定义任务如 `node run.ts --live "读取 note.txt，告诉我短码的前两位。"` 默认只读。模型服务会收到语言提示、任务和相关工具结果，请确认服务可信。真实模型是否遵循语言偏好取决于模型。
+
+[返回 Sparrow](../README.md)

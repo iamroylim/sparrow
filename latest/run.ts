@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { run } from "./agent.ts"
 import { demoModel, loopModel } from "./demo.ts"
+import { languagePreference } from "./memory.ts"
 import { chatModel } from "./model.ts"
 import { openRun } from "./session.ts"
 
@@ -19,24 +20,42 @@ function liveModel() {
 
 async function main() {
   const [mode, ...args] = process.argv.slice(2)
+  const root = join(process.cwd(), ".sparrow", "v0.4")
+  // 只有用户在命令行明确要求时才能改偏好。管理偏好本身不创建任务，也不调用模型。
+  if (mode === "--remember") {
+    const [language] = args
+    if (args.length !== 1 || (language !== "zh" && language !== "en")) {
+      throw new Error("Usage: node run.ts --remember zh|en")
+    }
+    console.log("Language:", languagePreference(root, language))
+    return
+  }
+  if (!args.length && (mode === "--memory" || mode === "--forget")) {
+    const language = mode === "--forget" ? languagePreference(root, "forget") : languagePreference(root)
+    console.log("Language:", language ?? "unset")
+    return
+  }
   const resume = mode === "--resume"
   const valid = !mode || mode === "--live" || ((mode === "--pause" || mode === "--loop") && !args.length) ||
     (resume && args.length === 1 && /^[a-f0-9]{16}$/.test(args[0]))
-  if (!valid) throw new Error('Usage: node run.ts [--pause | --loop | --live "task" | --resume <runId>]')
+  if (!valid) throw new Error('Usage: node run.ts [--pause | --loop | --live "task" | --resume <runId> | --remember zh|en | --memory | --forget]')
 
   const id = resume ? args[0] : randomBytes(8).toString("hex")
-  const dir = join(process.cwd(), ".sparrow", "v0.3", id)
+  const dir = join(root, id)
   const live = mode === "--live" ? liveModel() : undefined
   const task = mode === "--live" ? args.join(" ").trim() : ""
+  // 只在新任务开始前读一次。偏好读取失败时，不会留下半个任务目录。
+  const language = resume ? undefined : languagePreference(root)
   const code = randomBytes(4).toString("hex")
   if (!resume) {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     writeFileSync(join(dir, "note.txt"), code, { flag: "wx" })
   }
 
-  // 恢复时只给目录，沿用数据库里的任务和原始短码，避免用这次启动生成的新短码验收。
+  // 新任务把当前偏好和原始短码一起存进自己的配置。恢复时只给目录，沿用当时的配置。
   const session = openRun(dir, resume ? undefined : {
     task: task || copyTask, modelKey: live?.key, expected: task ? undefined : code,
+    language,
     // 默认任务只需要新建 answer.txt。自定义任务默认只读。
     writable: task ? [] : ["answer.txt"], loopDemo: mode === "--loop",
   })

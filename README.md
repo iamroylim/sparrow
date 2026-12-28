@@ -2,7 +2,7 @@
 
 用 TypeScript 从零写一个小而完整的 Agent Runtime。每一版只回答一个问题，保留一个可以独立运行的目录。
 
-从 [v0.1 模型与工具](./v0.1/README.md) 开始，接着读 [v0.2 中断恢复](./v0.2/README.md)，或直接试试 [v0.3 权限与预算](./v0.3/README.md)。各版本使用 Node.js 24，默认离线运行。
+从 [v0.1 模型与工具](./v0.1/README.md) 开始，接着读 [v0.2 中断恢复](./v0.2/README.md)、[v0.3 权限与预算](./v0.3/README.md)，或直接试试 [v0.4 跨任务记忆](./v0.4/README.md)。各版本使用 Node.js 24，默认离线运行。
 
 ## 只看这次改了什么
 
@@ -13,6 +13,8 @@ node latest/run.ts               # 运行当前版本
 git diff main -- latest/         # 在开发分支对照上一次发布
 git log -p -- latest/agent.ts    # 按提交看核心循环的演变
 ```
+
+只看 v0.4 的记忆逻辑，可以用 `git diff main -- latest/run.ts latest/memory.ts latest/agent.ts`。合入后，在 `main` 上用 `git diff HEAD^ HEAD -- latest/` 回看最近一次提交。
 
 ## [v0.1 · It works](./v0.1/README.md)
 
@@ -61,3 +63,19 @@ node v0.3/run.ts --loop
 ![五次请求里只执行了三次文件操作，其余两次分别因越权和重复而被拒绝](./v0.3/guard.svg)
 
 [看五次请求的经过](./v0.3/README.md) · [看工具执行前的判断](./v0.3/guard.ts) · [看交替读取的测试](./v0.3/loop.test.ts)
+
+## [v0.4 · It remembers](./v0.4/README.md)
+
+**改了回复语言，一个暂停中的任务恢复时该说哪种语言？**
+
+在同一个工作目录中运行下面的命令。每次启动都是一个新进程。
+
+```sh
+node v0.4/run.ts --remember zh
+node v0.4/run.ts                # 复制完成！
+node v0.4/run.ts --forget       # 清除偏好，后续新任务使用默认回复
+```
+
+![共享偏好更新为英文后，新任务用英文，恢复的任务仍用中文](./v0.4/memory.svg)
+
+[跑一次暂停和恢复实验](./v0.4/README.md) · [看偏好如何保存](./v0.4/memory.ts) · [看偏好如何进入模型请求](./v0.4/agent.ts#L75-L85)

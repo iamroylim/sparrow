@@ -1,4 +1,5 @@
 import type { Model, Reply } from "./agent.ts"
+import { languageHints } from "./memory.ts"
 
 function request(id: string, name: string, args: object): Reply {
   return {
@@ -16,6 +17,10 @@ export const demoModel: Model = async messages => {
   if (last.tool_call_id === "read") {
     return request("write", "write_file", { name: "answer.txt", text: last.content })
   }
+  // 和真实模型一样，离线演示只能从收到的消息里获知偏好。
+  const hint = messages[0].role === "system" ? messages[0].content : undefined
+  if (hint === languageHints.zh) return { role: "assistant", content: "复制完成！" }
+  if (hint === languageHints.en) return { role: "assistant", content: "Copy complete!" }
   return { role: "assistant", content: "It works!" }
 }
 
